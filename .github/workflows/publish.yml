@@ -12,7 +12,7 @@ on:
 permissions:
   contents: write
 env:
-  REPO: OWNER/REPO   # ← 唯一替换点
+  REPO: rainmctop/py-avdfvwafqwaawfasawwadfas   # ← 唯一替换点
 jobs:
   publish:
     runs-on: ubuntu-latest
