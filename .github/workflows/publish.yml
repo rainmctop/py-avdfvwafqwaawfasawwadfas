@@ -44,6 +44,6 @@ jobs:
           gh release create "$TAG" --target main --title "$TAG" --notes "Auto build from ${{ github.sha }}"
       - name: Purge jsDelivr @latest
         run: |
-          for f in cfip.css cfip.js vendor/papaparse.min.js; do
-            curl -fsS "https://purge.jsdelivr.net/gh/${REPO}@latest/dist/$f" || true
+          for f in cfip.css cfip.js app.css app.js vendor/papaparse.min.js; do
+            curl -fsS "https://purge.jsdelivr.net/gh/${REPO}@latest/cfip-ui/dist/$f" || true
           done

@@ -49,15 +49,15 @@ check('page password never injected', !pageHtml.includes(PASSWORD));
 check('page has noscript fallback', /<noscript>[\s\S]*需要启用 JavaScript[\s\S]*<\/noscript>/.test(pageHtml));
 check('page has no inline <style> / style attr', !/<style[\s>]|style=/i.test(pageHtml));
 check('page injects window.CFIP_CONFIG', /window\.CFIP_CONFIG=\{"api":"\/api\/cfip","sub":"\/[^"]*","max":25\};/.test(pageHtml));
-// external URL audit: only cdn.jsdelivr.net/gh/OWNER/REPO@latest/dist/... (plus the preconnect origin)
+// external URL audit: only cdn.jsdelivr.net/gh/OWNER/REPO@latest/cfip-ui/dist/... (plus the preconnect origin)
 const urls = (pageHtml.match(/https?:\/\/[^"'\s)>]+/g) || []);
-check('external URLs only jsDelivr gh@latest/dist', urls.length > 0 && urls.every((u) =>
-  u === 'https://cdn.jsdelivr.net' || /^https:\/\/cdn\.jsdelivr\.net\/gh\/[^/]+\/[^/@]+@latest\/dist\//.test(u)), JSON.stringify(urls));
+check('external URLs only jsDelivr gh@latest/cfip-ui/dist', urls.length > 0 && urls.every((u) =>
+  u === 'https://cdn.jsdelivr.net' || /^https:\/\/cdn\.jsdelivr\.net\/gh\/[^/]+\/[^/@]+@latest\/cfip-ui\/dist\//.test(u)), JSON.stringify(urls));
 check('cdn refs: css + papaparse vendor + cfip.js', pageHtml.includes('/dist/cfip.css') && pageHtml.includes('/dist/vendor/papaparse.min.js') && pageHtml.includes('/dist/cfip.js'));
 check('all outbound anchors rel="noreferrer"', (pageHtml.match(/<a\b[^>]*>/g) || []).filter((a) => a.includes('target=')).every((a) => a.includes('rel="noreferrer"')));
 check('page has required control ids', ['drop', 'file', 'paste', 'preview', 'previewTable', 'errors', 'btnSave', 'currentTable', 'btnClear', 'btnUndo', 'status', 'subLink'].every((id) => pageHtml.includes('id="' + id + '"')));
 check('cdnBase default + env override',
-  mod.cdnBase({}) === 'https://cdn.jsdelivr.net/gh/OWNER/REPO@latest' &&
+  mod.cdnBase({}) === 'https://cdn.jsdelivr.net/gh/rainmctop/py-avdfvwafqwaawfasawwadfas@latest/cfip-ui/dist' &&
   mod.cdnBase({ CDN_BASE: 'https://cdn.jsdelivr.net/gh/a/b@v9/' }) === 'https://cdn.jsdelivr.net/gh/a/b@v9');
 
 res = await req('GET', '/cfip?password=wrong');
