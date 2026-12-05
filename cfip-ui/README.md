@@ -1,0 +1,81 @@
+# cfip-ui
+
+CloudflareSpeedTest 优选 IP 的**浏览器端管理前端**，用于配合 Worker 的 `/cfip` 页面。
+
+- 在浏览器里解析 CSV（PapaParse），完成校验、规范化、属地标注、排序去重截断；
+- 只把整理后的 JSON `POST` 到 `/api/cfip`，后端轻校验后写入你自己的 KV；
+- 订阅 `/{subPath}` 会立即改用这份列表，清空后自动回到内置默认 IP。
+
+架构：`GitHub 仓库(src/) → GitHub Action 构建 dist/ → 提交 dist/ + 创建 Release + purge jsDelivr → Worker 里的 HTML 引用 cdn.jsdelivr.net/gh/OWNER/REPO@latest/dist/...`
+
+---
+
+## 一、替换两处 `OWNER/REPO`
+
+`OWNER/REPO` 是全项目仅有的占位符，**只出现两处**，请全部替换为你的 GitHub 仓库：
+
+| # | 位置 | 说明 |
+|---|------|------|
+| 1 | Worker `_worker.js` 顶部的 `CDN_BASE` 默认值 | 例如 `https://cdn.jsdelivr.net/gh/yourname/cfip-ui@latest` |
+| 2 | `.github/workflows/publish.yml` 顶部 `env.REPO` | 例如 `yourname/cfip-ui` |
+
+> 提示：Worker 端也可用环境变量 `CDN_BASE` 覆盖，把资源固定到某个 tag（见下文第三步）。
+
+## 二、首次发布：push 触发构建
+
+1. 新建 GitHub 仓库，把本目录（`src/`、`scripts/`、`package.json`、`package-lock.json`、`.github/`、`README.md`）推送上去；
+2. push 到 `main` 分支（或手动 `workflow_dispatch`）触发 **Build & Publish UI**；
+3. 等待 Action 变绿：它会 `npm ci` → `npm run build` 生成 `dist/` → 把 `dist/` 提交回 `main` → 创建 `v1.0.<run_number>` Release → purge jsDelivr。
+
+> **必须先有 Release 再访问页面**：jsDelivr 的 `@latest` 解析为「最新 GitHub Release 对应 tag 的仓库文件」。没有 Release 时 `@latest` 会 404。
+>
+> 构建产物 `dist/` 由 Action 生成并提交，**请勿手写**。
+
+## 三、绑定 KV 并访问页面
+
+1. 在 Cloudflare Workers 项目中创建 KV 命名空间；
+2. 在 **Settings → Variables → KV Namespace Bindings** 绑定，变量名必须是 `CFIP_KV`；
+3. 访问 `https://你的域名/cfip?password=你的密码`（密码即 Worker 的 `PASSWORD`）。
+
+如需强一致（避免 jsDelivr 缓存最长约 12 小时），可将 Worker 环境变量 `CDN_BASE` 固定为某个 tag，例如 `https://cdn.jsdelivr.net/gh/yourname/cfip-ui@v1.0.42`。
+
+---
+
+## 本地开发
+
+```bash
+npm ci
+npm run build   # 生成 dist/
+```
+
+`dist/` 结构：`cfip.css`、`cfip.js`（esbuild 压缩 IIFE）、`vendor/papaparse.min.js`（从 `node_modules` 复制，精确锁版 `5.4.1`，不引用 npm CDN）。
+
+## 目录
+
+```
+cfip-ui/
+├─ src/
+│  ├─ cfip.css            # 全部样式
+│  └─ cfip.js             # 全部逻辑（IIFE）
+├─ scripts/build.mjs      # esbuild 构建脚本
+├─ package.json           # papaparse 精确锁版 + esbuild
+├─ package-lock.json      # Action 用 npm ci
+├─ .github/workflows/publish.yml
+├─ dist/                  # 由 Action 生成并提交，勿手写
+│  ├─ cfip.css
+│  ├─ cfip.js
+│  └─ vendor/papaparse.min.js
+└─ README.md
+```
+
+## 后端契约
+
+- 鉴权：请求头 `X-Admin-Password`（页面从自身 URL 的 `?password=` 读取，密码不拼进 API URL）；
+- `POST /api/cfip` 请求体：`{ version, source, items[] }`，`items[]` 每项含 `rank/ip/host/port/regionCode/region/latencyMs/downloadMbps/type/remark`；
+- `GET /api/cfip` 返回 `customCount / defaultCount / updatedAt / items`；
+- `DELETE /api/cfip` 清空自定义列表；
+- KV 键：`cfip:custom:v1`，单用户、不区分账号，仅凭密码访问。
+
+## 许可证
+
+GPL 2.0
