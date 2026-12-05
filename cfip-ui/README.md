@@ -10,14 +10,15 @@ CloudflareSpeedTest 优选 IP 的**浏览器端管理前端**，用于配合 Wor
 
 ---
 
-## 一、替换两处 `OWNER/REPO`
+## 一、替换 `OWNER/REPO`（共三处）
 
-`OWNER/REPO` 是全项目仅有的占位符，**只出现两处**，请全部替换为你的 GitHub 仓库：
+`OWNER/REPO` 是仓库占位符，请全部替换为你的 GitHub 仓库：
 
 | # | 位置 | 说明 |
 |---|------|------|
 | 1 | 仓库根目录 `_worker.js` 顶部的 `CDN_BASE` 默认值 | 例如 `https://cdn.jsdelivr.net/gh/yourname/yourrepo@latest` |
 | 2 | 仓库根目录 `.github/workflows/publish.yml` 顶部 `env.REPO` | 例如 `yourname/yourrepo` |
+| 3 | 仓库根目录 `README.md` 的 Deploy to Cloudflare 徽章链接 | 例如 `https://github.com/yourname/yourrepo` |
 
 > 工作流必须放在仓库根目录的 `.github/workflows/`（GitHub 只识别仓库根的这一路径）。本仓库只有一个，前端源码在 `cfip-ui/` 子目录，不是独立仓库。
 
@@ -39,7 +40,16 @@ CloudflareSpeedTest 优选 IP 的**浏览器端管理前端**，用于配合 Wor
 2. 在 **Settings → Variables → KV Namespace Bindings** 绑定，变量名必须是 `CFIP_KV`；
 3. 访问 `https://你的域名/cfip?password=你的密码`（密码即 Worker 的 `PASSWORD`）。
 
-如需强一致（避免 jsDelivr 缓存最长约 12 小时），可将 Worker 环境变量 `CDN_BASE` 固定为某个 tag，例如 `https://cdn.jsdelivr.net/gh/yourname/cfip-ui@v1.0.42`。
+如需强一致（避免 jsDelivr 缓存最长约 12 小时），可将 Worker 环境变量 `CDN_BASE` 固定为某个 tag，例如 `https://cdn.jsdelivr.net/gh/yourname/yourrepo@v1.0.42`。
+
+## 四、一键部署到 Cloudflare
+
+仓库根目录已包含 [`wrangler.toml`](../wrangler.toml)：`main = "_worker.js"`，并声明了**不带 `id`** 的 `CFIP_KV` 绑定——部署时 Cloudflare / Wrangler 会自动创建 KV 命名空间并绑定，无需手工建库。
+
+- 仓库根目录的 `README.md` 放了一个 **Deploy to Cloudflare** 徽章，点击即可从本仓库克隆、自动创建 KV 并部署 Worker；
+- 徽章链接里的 `OWNER/REPO` 记得替换为你的仓库（见第一节第 3 处）；
+- 部署完成后访问 `/cfip?password=你的密码` 即可打开优选 IP 管理页；
+- 敏感值（`PASSWORD`、`UUID`/`SECRET`）请用 Secret（控制台或 `wrangler secret put`）设置，不要写进 `wrangler.toml`。
 
 ---
 
