@@ -7,7 +7,7 @@
 
 let connect = (await import(atob('Y2xvdWRmbGFyZTpzb2NrZXRz'))).connect;
 
-let password = '100816';  // 主页登录密码,建议修改或添加 PASSWORD环境变量
+let password = '12345678';  // 主页登录密码,建议修改或添加 PASSWORD环境变量
 let relayIP = 'ProxyIP.CMLiussss.net';  // pro-xyip，格式：ip、域名、ip:port、域名:port等,没填写port，默认使用443
 let mainID = '228541a5-6710-487c-9087-1d555583b789'; // 节点UU-ID和TG代理的secret,建议修改或添加环境变量
 let subPath = 'link';     // 订阅token,不修改将使用通行UU-ID作为订阅路径
@@ -16,8 +16,7 @@ let disableech = true;  // 是否关闭ECH, 设置为true时关闭，false开启
 
 // CDN 
 const DEFAULT_CFIP = Object.freeze([ // 格式:优选域名:端口#备注名称、优选IP:端口#备注名称、[ipv6优选]:端口#备注名称、优选域名#备注（默认回退列表，一条不删） 
-   'cf.duun.eu.cc','www.swowd.com','cf.blogluo.eu.org','yg11.ygkkk.dpdns.org','fn.130519.xyz','cmcc.vvvv.ee','www.wto.org','53.fs1.hubspotusercontent-na1.net','www.aneko.ink','best.hzample.kdns.fr','www.giannidelprete.it','cfgo.timelate.com','yg6.ygkkk.dpdns.org','coreweave.com','cf.xreak.top','dianomi.com','mfa.gov.ua','mail.notion.com','academy.7shifts.com', 'kickstarter.com', 'china.mfa.gov.ua#china', 'tajikistan.mfa.gov.ua#tajikistan', 'cdn.555586.xyz#555586', 'mfa.gov.ua#SG', 'saas.sin.fan#HK', 'store.ubi.com#SG','openai.com#JP','cf.0sm.com#US', 
-    'www.shopify.com#KR', 'cf.877774.xyz#HK','cdns.doon.eu.org#JP','cdn.664667.xyz#TW','www.nexusmods.com#HK'
+   'cf.duun.eu.cc','www.swowd.com','cf.blogluo.eu.org','yg11.ygkkk.dpdns.org', 'www.shopify.com#KR', 'cf.877774.xyz#HK','cdns.doon.eu.org#JP','cdn.664667.xyz#TW','www.nexusmods.com#HK'
 ]);  // 在此感谢各位大佬维护的优选域名
 
 // 单一配置点：前端静态资源目录（默认指向本仓库 cfip-ui/dist，经 jsDelivr 加速）。
