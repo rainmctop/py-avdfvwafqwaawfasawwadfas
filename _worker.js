@@ -1803,239 +1803,226 @@ function getHomePage(request, env) {
 
 
 // 获取登录页面
-function getLoginPage(url, baseUrl, showError = false) {
-	const html = `<!DOCTYPE html>
+/** GET /cfip?password=xxx 极简无样式上传页（零 CSS / 零外部资源 / 零框架） */
+function getCfipPage() {
+    return `<!DOCTYPE html>
 <html lang="zh-CN">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Cloudflare Service - 登录</title>
-    <style>
-        * {
-            margin: 0;
-            padding: 0;
-            box-sizing: border-box;
-        }
-        
-        body {
-            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'PingFang SC', 'Microsoft YaHei', sans-serif;
-            background: linear-gradient(135deg, #0b0b10 0%, #17110b 45%, #2b1606 100%);
-            height: 100vh;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            color: #e2e8f0;
-            margin: 0;
-            padding: 0;
-            overflow: hidden;
-        }
-        
-        .bg-orb {
-            position: fixed;
-            border-radius: 50%;
-            filter: blur(70px);
-            pointer-events: none;
-            z-index: 0;
-        }
-        
-        .orb-1 {
-            width: 340px;
-            height: 340px;
-            background: rgba(249, 115, 22, .26);
-            top: -90px;
-            left: -90px;
-            animation: drift 16s ease-in-out infinite;
-        }
-        
-        .orb-2 {
-            width: 300px;
-            height: 300px;
-            background: rgba(234, 88, 12, .22);
-            bottom: -80px;
-            right: -70px;
-            animation: drift 20s ease-in-out infinite reverse;
-        }
-        
-        @keyframes drift {
-            0%, 100% { transform: translate(0, 0); }
-            50% { transform: translate(36px, 28px); }
-        }
-        
-        .login-container {
-            position: relative;
-            z-index: 1;
-            background: rgba(22, 19, 16, .82);
-            backdrop-filter: blur(18px);
-            border: 1px solid rgba(255, 255, 255, .08);
-            border-radius: 24px;
-            padding: 40px 36px;
-            box-shadow: 0 24px 64px rgba(0, 0, 0, .55);
-            max-width: 400px;
-            width: 95%;
-            text-align: center;
-        }
-        
-        .logo svg {
-            width: 66px;
-            height: 66px;
-            display: block;
-            margin: 0 auto;
-            border-radius: 50%;
-            box-shadow: 0 10px 24px rgba(249, 115, 22, .35);
-        }
-        
-        .title {
-            font-size: 1.7rem;
-            font-weight: 800;
-            margin: 12px 0 8px;
-            background: linear-gradient(90deg, #fdba74, #fb923c 55%, #f59e0b);
-            -webkit-background-clip: text;
-            background-clip: text;
-            -webkit-text-fill-color: transparent;
-        }
-        
-        .subtitle {
-            color: #94a3b8;
-            margin-bottom: 28px;
-            font-size: .95rem;
-        }
-        
-        .form-group {
-            margin-bottom: 20px;
-            text-align: left;
-        }
-        
-        .form-input {
-            width: 100%;
-            padding: 13px 16px;
-            border: 2px solid rgba(255, 255, 255, .12);
-            border-radius: 12px;
-            font-size: 1rem;
-            transition: all 0.3s ease;
-            background: rgba(255, 255, 255, .06);
-            color: #f1f5f9;
-        }
-        
-        .form-input::placeholder {
-            color: #6b7280;
-        }
-        
-        .form-input:focus {
-            outline: none;
-            border-color: #f97316;
-            background: rgba(255, 255, 255, .08);
-            box-shadow: 0 0 0 4px rgba(249, 115, 22, .18);
-        }
-        
-        .btn-login {
-            width: 100%;
-            padding: 13px 20px;
-            background: linear-gradient(135deg, #ea580c 0%, #f59e0b 100%);
-            color: white;
-            border: none;
-            border-radius: 12px;
-            font-size: 1rem;
-            font-weight: 600;
-            cursor: pointer;
-            transition: all 0.3s ease;
-        }
-        
-        .btn-login:hover {
-            transform: translateY(-2px);
-            box-shadow: 0 12px 24px rgba(249, 115, 22, .45);
-        }
-        
-        .btn-login:active {
-            transform: translateY(0);
-        }
-        
-        .error-message {
-            background: rgba(239, 68, 68, .14);
-            color: #fca5a5;
-            padding: 11px;
-            border-radius: 10px;
-            margin-bottom: 18px;
-            border-left: 4px solid #ef4444;
-            font-size: .9rem;
-        }
-        
-        .footer {
-            margin-top: 22px;
-            color: #71717a;
-            font-size: .85rem;
-        }
-        
-        .footer a {
-            color: #fb923c;
-            text-decoration: none;
-            font-weight: 500;
-        }
-        
-        .footer a:hover {
-            text-decoration: underline;
-        }
-        
-        @media (max-width: 480px) {
-            .login-container {
-                padding: 30px 22px;
-                margin: 10px;
-            }
-            
-            .title {
-                font-size: 1.5rem;
-            }
-        }
-    </style>
+<meta charset="utf-8">
+<title>自选优选IP</title>
 </head>
 <body>
-    <div class="bg-orb orb-1"></div>
-    <div class="bg-orb orb-2"></div>
-    <div class="login-container">
-        <div class="logo"><svg width="100%" height="100%" viewBox="0 0 1024 1024" xmlns="http://www.w3.org/2000/svg"><circle cx="512" cy="512" r="512" style="fill:#f38020"></circle><path d="M608.2 592.4c3.1-10.8 1.9-20.7-3.3-28.1-4.8-6.7-12.9-10.6-22.6-11.1l-184.7-2.4c-1.1 0-2.2-.6-2.8-1.5-.6-.9-.7-2.1-.4-3.3.6-1.8 2.4-3.2 4.3-3.3l186.4-2.4c22.1-1 46.1-18.9 54.5-40.8l10.6-27.8c.5-1.2.6-2.4.3-3.6-12-54.3-60.5-94.8-118.4-94.8-53.4 0-98.7 34.5-114.9 82.4-10.5-7.8-23.9-12-38.3-10.6-25.7 2.5-46.2 23.1-48.8 48.8-.6 6.6-.1 13.1 1.4 19.1-41.9 1.2-75.3 35.4-75.3 77.6 0 3.7.3 7.5.8 11.2.3 1.8 1.8 3.1 3.6 3.1h340.9c1.9 0 3.8-1.4 4.3-3.3l2.4-9.2zM667 473.7c-1.6 0-3.4 0-5.1.2-1.2 0-2.2.9-2.7 2.1l-7.2 25c-3.1 10.8-2 20.7 3.3 28.1 4.8 6.7 12.9 10.6 22.7 11.1l39.3 2.4c1.2 0 2.3.6 2.8 1.5.6.9.7 2.3.5 3.3-.6 1.8-2.4 3.2-4.4 3.3l-41 2.4c-22.2 1-46 18.9-54.5 40.8l-3 7.6c-.6 1.5.5 3 2.1 3h140.8c1.6 0 3.1-1 3.6-2.7 2.4-8.7 3.7-17.9 3.7-27.3 0-55.5-45.3-100.8-101-100.8" style="fill:#fff"></path></svg></div>
-        <h1 class="title">Cloudflare Service</h1>
-        <p class="subtitle">请输入密码以访问服务</p>
-        
-        ${showError ? '<div class="error-message">密码错误,请重试</div>' : ''}
-        
-        <form onsubmit="handleLogin(event)">
-            <div class="form-group">
-                <input 
-                    type="password" 
-                    id="password" 
-                    name="password" 
-                    class="form-input" 
-                    placeholder="请输入密码"
-                    required
-                    autofocus
-                >
-            </div>
-            <button type="submit" class="btn-login">登录</button>
-        </form>
-        
-        <div class="footer">
-            <p>Powered by eooce <a href="https://t.${'me'}/eooceu" target="_blank">Join ${'Tel' + 'egram'} group</a></p>
-        </div>
-    </div>
-    
-    <script>
-        function handleLogin(event) {
-            event.preventDefault();
-            const password = document.getElementById('password').value;
-            const currentUrl = new URL(window.location);
-            currentUrl.searchParams.set('password', password);
-            window.location.href = currentUrl.toString();
-        }
-    <\/script>
+<h3>自选优选IP（个人自用，最多25条，CSV 解析全部在浏览器完成）</h3>
+<p>选择 CSV 文件：<input type="file" id="file" accept=".csv,text/csv"></p>
+<p>或直接粘贴 CSV 文本：</p>
+<textarea id="paste" rows="10" cols="80"></textarea>
+<p>
+<button id="btnUpload" type="button">上传保存</button>
+<button id="btnView" type="button">查看当前</button>
+<button id="btnClear" type="button">清空自定义</button>
+</p>
+<pre id="out">等待操作…</pre>
+<script>
+(() => {
+'use strict';
+// 说明：本数据源字段不含逗号，直接 split(',') 即可，无需完整 RFC4180 解析器。
+const MAXN = 25;
+const $ = (id) => document.getElementById(id);
+const outEl = $('out');
+const pwd = new URLSearchParams(location.search).get('password') || '';
+// API 调用统一把密码放 X-Admin-Password 头，不拼进 URL
+const H = { 'X-Admin-Password': pwd };
+function show(x) { outEl.textContent = (typeof x === 'string') ? x : JSON.stringify(x, null, 2); }
+function fail(msg) { parsed = null; show(msg); }
+function cleanRemark(s) {
+    s = String(s == null ? '' : s).replace(/[\\u0000-\\u001F\\u007F#]/g, '').replace(/\\s+/g, '_');
+    s = s.replace(/-{2,}/g, '-').replace(/^-+|-+$/g, '');
+    return s;
+}
+function canonV6(ip) {
+    try { const u = new URL('http://[' + ip + ']'); return u.hostname.slice(1, -1); } catch (e) { return null; }
+}
+function checkV4(s) {
+    if (!/^(?:[0-9]{1,3}\\.){3}[0-9]{1,3}$/.test(s)) return false;
+    return s.split('.').every(q => { const n = Number(q); return Number.isInteger(n) && n >= 0 && n <= 255; });
+}
+// 返回 { ip, family, inlinePort } 或 null
+function parseIpField(raw) {
+    let s = String(raw == null ? '' : raw).trim();
+    if (!s) return null;
+    let portFromBrackets = null;
+    if (s.startsWith('[')) {
+        const m = /^\\[([^\\]]+)\\](?::(\\d+))?$/.exec(s);
+        if (!m) return null;
+        const ip = m[1].split('%')[0].toLowerCase();
+        if (m[2]) portFromBrackets = Number(m[2]);
+        const c = canonV6(ip);
+        if (!c) return null;
+        return { ip: c, family: 'v6', inlinePort: portFromBrackets };
+    }
+    if (checkV4(s)) return { ip: s, family: 'v4', inlinePort: null };
+    const m4 = /^(\\d{1,3}(?:\\.\\d{1,3}){3}):(\\d+)$/.exec(s);
+    if (m4) return { ip: m4[1], family: 'v4', inlinePort: Number(m4[2]) };
+    if ((s.match(/:/g) || []).length >= 2) {
+        const c = canonV6(s);
+        if (c) return { ip: c, family: 'v6', inlinePort: null };
+    }
+    return null;
+}
+const ALIAS = {
+    rank: ['排名','rank'],
+    ip: ['ip地址','ip','address','host'],
+    regionCode: ['地区码','regioncode','cc','country_code'],
+    region: ['地区','region','city','location'],
+    latency: ['延迟(ms)','延迟','latency','latencyms','ping'],
+    download: ['下载速度(mb/s)','下载速度','download','downloadmbps','speed'],
+    port: ['端口','port'],
+    type: ['测速类型','type','testtype']
+};
+const FIXED_ORDER = ['rank','ip','regionCode','region','latency','download','port','type'];
+function detectHeader(cells) {
+    const low = cells.map(c => c.trim().toLowerCase());
+    return low.some(c => c === 'ip地址' || c === 'ip');
+}
+function buildMap(headerCells) {
+    const map = {};
+    headerCells.forEach((h, i) => {
+        const t = h.trim().toLowerCase();
+        for (const k in ALIAS) { if (ALIAS[k].indexOf(t) !== -1) { if (map[k] === undefined) map[k] = i; break; } }
+    });
+    return map;
+}
+function parseCsv(text) {
+    const errors = [];
+    text = String(text || '').replace(/^\\uFEFF/, '');
+    const lines = text.split(/\\r?\\n/).filter(l => l.trim() !== '');
+    if (!lines.length) { return { items: [], errors: [{ line: 1, reason: '空文件' }], truncated: false }; }
+    let map = {}, start = 0;
+    const firstCells = lines[0].split(',');
+    if (detectHeader(firstCells)) { map = buildMap(firstCells); start = 1; }
+    else { FIXED_ORDER.forEach((k, i) => { map[k] = i; }); }
+    const items = [];
+    for (let li = start; li < lines.length; li++) {
+        const cells = lines[li].split(',').map(c => c.trim());
+        const g = (k) => (map[k] === undefined ? '' : (cells[map[k]] || ''));
+        const lineNo = li + 1;
+        const p = parseIpField(g('ip'));
+        if (!p) { errors.push({ line: lineNo, reason: 'IP 非法或无法识别', value: g('ip') }); continue; }
+        let port = p.inlinePort;
+        if (port === null || port === undefined) port = parseInt(g('port'), 10);
+        if (isNaN(port)) port = 443;
+        if (!(port >= 1 && port <= 65535)) { errors.push({ line: lineNo, reason: '端口非法: ' + port }); continue; }
+        const rankRaw = g('rank');
+        const rank = rankRaw === '' ? null : Number(rankRaw);
+        const latRaw = g('latency');
+        const lat = latRaw === '' ? null : Number(latRaw);
+        const dlRaw = g('download');
+        const dl = dlRaw === '' ? null : Number(dlRaw);
+        items.push({
+            seq: items.length + 1,
+            rank: (rank !== null && isFinite(rank)) ? rank : null,
+            ip: p.ip,
+            family: p.family,
+            host: p.family === 'v6' ? '[' + p.ip + ']' : p.ip,
+            port: port,
+            regionCode: g('regionCode'),
+            region: g('region'),
+            latencyMs: (lat !== null && isFinite(lat)) ? lat : null,
+            downloadMbps: (dl !== null && isFinite(dl)) ? dl : null,
+            type: g('type'),
+            _line: lineNo
+        });
+    }
+    // 排序: 有排名按排名升序；否则按下载速度降序；再否则按延迟升序
+    const anyRank = items.some(it => it.rank !== null);
+    const anyDl = items.some(it => it.downloadMbps !== null);
+    if (anyRank) items.sort((a, b) => (a.rank === null ? Infinity : a.rank) - (b.rank === null ? Infinity : b.rank));
+    else if (anyDl) items.sort((a, b) => (b.downloadMbps === null ? -Infinity : b.downloadMbps) - (a.downloadMbps === null ? -Infinity : a.downloadMbps));
+    else items.sort((a, b) => (a.latencyMs === null ? Infinity : a.latencyMs) - (b.latencyMs === null ? Infinity : b.latencyMs));
+    // 按 ip:port 去重（保留排序靠前者）
+    const seen = new Set();
+    const deduped = [];
+    for (const it of items) {
+        const k = it.ip + ':' + it.port;
+        if (seen.has(k)) continue;
+        seen.add(k);
+        deduped.push(it);
+    }
+    // 截断 25
+    const truncated = deduped.length > MAXN;
+    const kept = deduped.slice(0, MAXN);
+    // 生成备注（属地来自 CSV 的地区码/地区列）
+    const used = new Set();
+    for (const it of kept) {
+        const rc = cleanRemark(it.regionCode);
+        const rg = cleanRemark(it.region);
+        let base = (it.rank !== null ? it.rank : it.seq) + '-' + rc + '-' + rg;
+        base = base.replace(/-{2,}/g, '-').replace(/^-+|-+$/g, '');
+        if (!rc && !rg) base = (it.rank !== null ? it.rank : it.seq) + '-UN-UNKNOWN';
+        let r = base, n = 2;
+        while (used.has(r)) { r = base + '-' + n; n++; }
+        used.add(r);
+        it.remark = r;
+    }
+    return { items: kept, errors, truncated };
+}
+let parsed = null;
+function preview(res) {
+    const head = '有效条数: ' + res.items.length + (res.truncated ? '（已截断至' + MAXN + '条）' : '（未截断）')
+        + '\\n错误行数: ' + res.errors.length + '\\n\\n';
+    const body = res.items.map(it => it.host + ':' + it.port + '#' + it.remark).join('\\n');
+    const errs = res.errors.length ? ('\\n\\n错误行:\\n' + res.errors.map(e => '第' + e.line + '行: ' + e.reason).join('\\n')) : '';
+    show(head + body + errs);
+}
+async function onText(text) {
+    const res = parseCsv(text);
+    parsed = res;
+    preview(res);
+}
+$('file').addEventListener('change', async (ev) => {
+    const f = ev.target.files[0];
+    if (!f) return;
+    try { await onText(await f.text()); } catch (e) { fail('读取文件失败: ' + e); }
+});
+$('btnUpload').addEventListener('click', async () => {
+    if (!parsed || !parsed.items.length) { show('错误: 没有有效条目，请先选择/粘贴 CSV 并确保至少一行合法'); return; }
+    const payload = { version: 1, source: 'frontend-csv', items: parsed.items.map(it => ({
+        rank: it.rank, ip: it.ip, host: it.host, port: it.port,
+        regionCode: it.regionCode, region: it.region,
+        latencyMs: it.latencyMs, downloadMbps: it.downloadMbps,
+        type: it.type, remark: it.remark
+    })) };
+    try {
+        const r = await fetch('/api/cfip', {
+            method: 'POST',
+            headers: Object.assign({ 'Content-Type': 'application/json' }, H),
+            body: JSON.stringify(payload)
+        });
+        show(await r.json());
+    } catch (e) { show('请求失败: ' + e); }
+});
+$('btnView').addEventListener('click', async () => {
+    try {
+        const r = await fetch('/api/cfip', { headers: H });
+        show(await r.json());
+    } catch (e) { show('请求失败: ' + e); }
+});
+$('btnClear').addEventListener('click', async () => {
+    if (!confirm('确定清空自定义优选IP列表？')) return;
+    try {
+        const r = await fetch('/api/cfip', { method: 'DELETE', headers: H });
+        show(await r.json());
+    } catch (e) { show('请求失败: ' + e); }
+});
+// 粘贴文本即时解析预览（与文件输入二选一）
+$('paste').addEventListener('input', async (ev) => {
+    const t = ev.target.value;
+    if (t.trim()) await onText(t);
+});
+})();
+</script>
 </body>
 </html>`;
-
-	return new Response(html, {
-		status: 200,
-		headers: {
-			'Content-Type': 'text/html;charset=utf-8',
-			'Cache-Control': 'no-cache, no-store, must-revalidate',
-		},
-	});
 }
 
 /**
