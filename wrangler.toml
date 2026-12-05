@@ -14,6 +14,6 @@ binding = "CFIP_KV"
 # [vars]
 # PASSWORD  = ""       # 主页与 /cfip 页面的登录密码（推荐用 Secret）
 # SUB_PATH  = "link"   # 订阅路径
-# CDN_BASE  = ""       # 覆盖前端资源基址（默认 https://cdn.jsdelivr.net/gh/OWNER/REPO@latest）
+# CDN_BASE  = ""       # 覆盖前端资源基址（默认 https://cdn.jsdelivr.net/gh/rainmctop/py-avdfvwafqwaawfasawwadfas@latest/cfip-ui/dist）
 # DISABLE_TROJAN = "false"
 # DISABLE_ECH    = "true"
