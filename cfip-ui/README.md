@@ -16,14 +16,16 @@ CloudflareSpeedTest 优选 IP 的**浏览器端管理前端**，用于配合 Wor
 
 | # | 位置 | 说明 |
 |---|------|------|
-| 1 | Worker `_worker.js` 顶部的 `CDN_BASE` 默认值 | 例如 `https://cdn.jsdelivr.net/gh/yourname/cfip-ui@latest` |
-| 2 | `.github/workflows/publish.yml` 顶部 `env.REPO` | 例如 `yourname/cfip-ui` |
+| 1 | 仓库根目录 `_worker.js` 顶部的 `CDN_BASE` 默认值 | 例如 `https://cdn.jsdelivr.net/gh/yourname/yourrepo@latest` |
+| 2 | 仓库根目录 `.github/workflows/publish.yml` 顶部 `env.REPO` | 例如 `yourname/yourrepo` |
+
+> 工作流必须放在仓库根目录的 `.github/workflows/`（GitHub 只识别仓库根的这一路径）。本仓库只有一个，前端源码在 `cfip-ui/` 子目录，不是独立仓库。
 
 > 提示：Worker 端也可用环境变量 `CDN_BASE` 覆盖，把资源固定到某个 tag（见下文第三步）。
 
 ## 二、首次发布：push 触发构建
 
-1. 新建 GitHub 仓库，把本目录（`src/`、`scripts/`、`package.json`、`package-lock.json`、`.github/`、`README.md`）推送上去；
+1. 新建 GitHub 仓库，把整个仓库推送上去（前端源码在 `cfip-ui/` 子目录，工作流在根目录 `.github/workflows/`）；
 2. push 到 `main` 分支（或手动 `workflow_dispatch`）触发 **Build & Publish UI**；
 3. 等待 Action 变绿：它会 `npm ci` → `npm run build` 生成 `dist/` → 把 `dist/` 提交回 `main` → 创建 `v1.0.<run_number>` Release → purge jsDelivr。
 
@@ -53,19 +55,21 @@ npm run build   # 生成 dist/
 ## 目录
 
 ```
-cfip-ui/
-├─ src/
-│  ├─ cfip.css            # 全部样式
-│  └─ cfip.js             # 全部逻辑（IIFE）
-├─ scripts/build.mjs      # esbuild 构建脚本
-├─ package.json           # papaparse 精确锁版 + esbuild
-├─ package-lock.json      # Action 用 npm ci
-├─ .github/workflows/publish.yml
-├─ dist/                  # 由 Action 生成并提交，勿手写
-│  ├─ cfip.css
-│  ├─ cfip.js
-│  └─ vendor/papaparse.min.js
-└─ README.md
+仓库根
+├─ .github/workflows/publish.yml   # 仓库根：唯一工作流入口（构建 cfip-ui/ 并发布）
+├─ _worker.js                      # Worker（内嵌 /cfip 页面，引用 jsDelivr 资源）
+└─ cfip-ui/                        # 前端源码（子目录，非独立仓库）
+   ├─ src/
+   │  ├─ cfip.css            # 全部样式
+   │  └─ cfip.js             # 全部逻辑（IIFE）
+   ├─ scripts/build.mjs      # esbuild 构建脚本
+   ├─ package.json           # papaparse 精确锁版 + esbuild
+   ├─ package-lock.json      # Action 用 npm ci
+   ├─ dist/                  # 由 Action 生成并提交，勿手写
+   │  ├─ cfip.css
+   │  ├─ cfip.js
+   │  └─ vendor/papaparse.min.js
+   └─ README.md
 ```
 
 ## 后端契约
