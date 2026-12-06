@@ -60,6 +60,20 @@ function logout() {
   }
 }
 
+/* ============================================================ 订阅条目键盘可操作 */
+function initLinkItems() {
+  const list = document.querySelector('.linklist');
+  if (!list) return;
+  list.addEventListener('keydown', (e) => {
+    if (e.key !== 'Enter' && e.key !== ' ') return;
+    const item = e.target.closest ? e.target.closest('.link-item') : null;
+    if (!item) return;
+    e.preventDefault();
+    item.click();
+  });
+}
+initLinkItems();
+
 /* 暴露给内联 onclick 使用 */
 window.showToast = showToast;
 window.copyText = copyText;
