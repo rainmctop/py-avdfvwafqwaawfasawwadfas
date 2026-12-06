@@ -2314,19 +2314,19 @@ function getMainPageContent(url, baseUrl, authKey, env = {}, loginPassword = '')
 <section id="subs" class="card">
 <div class="rowhead"><h2>订阅与分享</h2><span class="tag">点击任意条目即可复制</span></div>
 <ul class="linklist">
-<li class="link-item" onclick="copyKey('k1', '${'V2' + 'rayN'} 订阅链接')">
+<li class="link-item" role="button" tabindex="0" onclick="copyKey('k1', '${'V2' + 'rayN'} 订阅链接')">
 <span class="link-info"><span class="link-label">${'V2' + 'rayN'} 订阅</span><span class="link-value" title="${subA}">${subA}</span></span>
 <span class="copy-hint">复制</span>
 </li>
-<li class="link-item" onclick="copyKey('k2', '${'C' + 'lash'} 订阅链接')">
+<li class="link-item" role="button" tabindex="0" onclick="copyKey('k2', '${'C' + 'lash'} 订阅链接')">
 <span class="link-info"><span class="link-label">${'C' + 'lash'} 订阅</span><span class="link-value" title="${subB}">${subB}</span></span>
 <span class="copy-hint">复制</span>
 </li>
-<li class="link-item" onclick="copyKey('k3', '${'sing' + 'box'} 订阅链接')">
+<li class="link-item" role="button" tabindex="0" onclick="copyKey('k3', '${'sing' + 'box'} 订阅链接')">
 <span class="link-info"><span class="link-label">${'sing' + 'box'} 订阅</span><span class="link-value" title="${subC}">${subC}</span></span>
 <span class="copy-hint">复制</span>
 </li>
-<li class="link-item" onclick="copyKey('tg', '${'Tel' + 'egram WebPr' + 'oxy'} 分享链接')">
+<li class="link-item" role="button" tabindex="0" onclick="copyKey('tg', '${'Tel' + 'egram WebPr' + 'oxy'} 分享链接')">
 <span class="link-info"><span class="link-label">${'Tel' + 'egram WebPr' + 'oxy'} 分享链接</span><span class="link-value" title="${shareLink}">${shareLink}</span></span>
 <span class="copy-hint">复制</span>
 </li>
