@@ -29,9 +29,15 @@ a:hover{text-decoration:underline;}
 .topbar nav{display:flex;gap:20px;}
 .topbar nav a{color:var(--text-3);font-size:15px;}
 .topbar nav a:hover{color:var(--text);text-decoration:none;}
-.exit{margin-left:auto;color:var(--accent);font-size:15px;white-space:nowrap;background:none;border:none;font-family:inherit;cursor:pointer;padding:0;}
-.exit:hover{text-decoration:underline;}
-.exit + .exit{margin-left:20px;}
+.exit{
+  margin-left:auto;color:var(--accent);font-size:15px;white-space:nowrap;
+  display:inline-flex;align-items:center;justify-content:center;min-height:34px;padding:0 14px;
+  background:var(--bg);border:1px solid var(--border);border-radius:var(--r-btn);
+  font-family:inherit;line-height:1;cursor:pointer;
+  transition:border-color .15s ease,opacity .15s ease;
+}
+.exit:hover{border-color:var(--accent);text-decoration:none;}
+.exit + .exit{margin-left:8px;}
 
 /* ----------------------------------------------------------------- 版式 */
 main{max-width:980px;margin:0 auto;padding:64px 24px 0;}

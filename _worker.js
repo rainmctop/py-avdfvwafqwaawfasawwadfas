@@ -2211,7 +2211,7 @@ function getCfipPageHtml(env) {
 <header class="topbar">
 <span class="brand">优选 IP</span>
 <nav><a href="#upload">上传</a><a href="#current">当前列表</a><a href="#notes">说明</a></nav>
-<a class="exit" href="/">退出</a>
+<a class="exit" id="btnHome" href="/">返回主界面</a>
 </header>
 <main>
 <section id="intro">
@@ -2248,11 +2248,13 @@ function getCfipPageHtml(env) {
 <span id="modeTag" class="tag" hidden>生效中</span>
 </div>
 <p id="currentMeta" class="meta">加载中…</p>
+<p id="autoInfo" class="meta" hidden></p>
 <input type="search" id="filter" placeholder="筛选 IP 或属地" aria-label="筛选当前列表">
 <div class="tablewrap"><table id="currentTable"></table></div>
 <p id="empty" class="empty" hidden>尚未保存自定义 IP，订阅正在使用自动获取 + 内置默认列表。</p>
 <div class="actions">
 <button id="btnRefresh" class="btn secondary">刷新</button>
+<button id="btnRefreshAuto" class="btn secondary" type="button">刷新自动源</button>
 <button id="btnClear" class="btn secondary">清空</button>
 <button id="btnCopySub" class="btn secondary">复制订阅地址</button>
 <a id="subLink" class="btn secondary" target="_blank" rel="noreferrer">打开订阅</a>

@@ -36,6 +36,7 @@ const el = {
   currentTable: $('currentTable'), empty: $('empty'), btnRefresh: $('btnRefresh'),
   btnClear: $('btnClear'), btnCopySub: $('btnCopySub'), subLink: $('subLink'),
   subDefault: $('subDefault'), undoWrap: $('undoWrap'), btnUndo: $('btnUndo'), status: $('status'),
+  btnHome: $('btnHome'), autoInfo: $('autoInfo'), btnRefreshAuto: $('btnRefreshAuto'),
 };
 
 const state = {
@@ -44,6 +45,9 @@ const state = {
   currentItems: [],
   defaultCount: 0,
   updatedAt: '',
+  autoCount: 0,
+  autoUpdatedAt: '',
+  autoStale: false,
   filter: '',
   previewItems: [],
   previewErrors: [],
@@ -281,7 +285,7 @@ function toPayloadItem(it) {
 }
 
 /* ============================================================ 接口 */
-async function api(method, body) {
+async function api(method, body, url) {
   const headers = {};
   if (state.password) headers['X-Admin-Password'] = state.password;
   const init = { method, headers, cache: 'no-store' };
@@ -290,7 +294,7 @@ async function api(method, body) {
     init.body = JSON.stringify(body);
   }
   let res;
-  try { res = await fetch(CFG.api, init); }
+  try { res = await fetch(url || CFG.api, init); }
   catch (e) { throw new ApiError(0, MSG.network); }
   if (!res.ok) throw new ApiError(res.status, MSG[res.status] || MSG.network);
   try { return await res.json(); }
@@ -480,6 +484,21 @@ function renderCurrent() {
   if (el.filter) el.filter.disabled = !has;
 }
 
+function renderAuto() {
+  if (!el.autoInfo) return;
+  if (!state.password || state.authFailed) {
+    el.autoInfo.hidden = true;
+    el.autoInfo.textContent = '';
+    return;
+  }
+  const parts = ['自动获取 ' + state.autoCount + ' 条'];
+  if (state.autoUpdatedAt) parts.push('更新于 ' + fmtTime(state.autoUpdatedAt));
+  if (state.autoStale) parts.push('数据可能已过期，可点「刷新自动源」');
+  el.autoInfo.textContent = parts.join(' · ');
+  el.autoInfo.hidden = false;
+  if (el.btnRefreshAuto) el.btnRefreshAuto.disabled = !state.password || state.authFailed;
+}
+
 /* ============================================================ 行为 */
 function clearPreview() {
   state.previewItems = [];
@@ -513,15 +532,23 @@ async function handleFile(file) {
   applyText(text);
 }
 
-async function loadCurrent() {
+async function loadCurrent(forceRefreshAuto) {
+  let ok = true;
   try {
-    const data = await api('GET');
+    const data = await api('GET', undefined, forceRefreshAuto ? CFG.api + '?refresh=1' : undefined);
     state.currentItems = Array.isArray(data.items) ? data.items : [];
     state.defaultCount = Number(data.defaultCount) || 0;
     state.updatedAt = data.updatedAt || '';
+    state.autoCount = Number(data.autoCount) || 0;
+    state.autoUpdatedAt = data.autoUpdatedAt || '';
+    state.autoStale = !!data.autoStale;
     state.authFailed = false;
   } catch (e) {
+    ok = false;
     state.currentItems = [];
+    state.autoCount = 0;
+    state.autoUpdatedAt = '';
+    state.autoStale = false;
     if (e.status === 401) {
       state.authFailed = true;
       showStatus(MSG[401], 'error');
@@ -530,6 +557,20 @@ async function loadCurrent() {
     }
   }
   renderCurrent();
+  renderAuto();
+  return ok;
+}
+
+async function onRefreshAuto() {
+  const btn = el.btnRefreshAuto;
+  const prev = btn ? btn.textContent : '';
+  if (btn) { btn.disabled = true; btn.textContent = '刷新中…'; }
+  try {
+    const ok = await loadCurrent(true);
+    if (ok) showStatus('已刷新自动源：' + state.autoCount + ' 条。', 'ok');
+  } finally {
+    if (btn) { btn.textContent = prev; btn.disabled = !state.password || state.authFailed; }
+  }
 }
 
 async function onSave() {
@@ -657,6 +698,7 @@ function bindEvents() {
   }
   if (el.filter) el.filter.addEventListener('input', () => { state.filter = el.filter.value; renderCurrent(); });
   if (el.btnRefresh) el.btnRefresh.addEventListener('click', () => loadCurrent());
+  if (el.btnRefreshAuto) el.btnRefreshAuto.addEventListener('click', onRefreshAuto);
   if (el.btnClear) el.btnClear.addEventListener('click', onClear);
   if (el.btnUndo) el.btnUndo.addEventListener('click', onUndo);
   if (el.btnCopySub) el.btnCopySub.addEventListener('click', onCopySub);
@@ -689,6 +731,7 @@ function init() {
   const origin = location.origin;
   if (el.subLink) el.subLink.href = origin + CFG.sub;
   if (el.subDefault) el.subDefault.href = origin + CFG.sub + '?cfip=default';
+  if (el.btnHome) el.btnHome.href = '/' + (state.password ? '?password=' + encodeURIComponent(state.password) : '');
   bindEvents();
   initScrollSpy();
 
@@ -697,6 +740,7 @@ function init() {
     state.currentItems = [];
     showStatus('地址栏缺少 password 参数，无法访问接口。', 'error', { persistent: true, link: { href: '/', text: '返回首页' } });
     renderCurrent();
+    renderAuto();
     return;
   }
   loadCurrent();
