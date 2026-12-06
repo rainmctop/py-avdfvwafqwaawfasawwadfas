@@ -342,6 +342,13 @@ const csv = fs.readFileSync('/workspace/sample.csv', 'utf8');
   check('FE invalid line reported + UN-UNKNOWN fallback',
     els.errors.textContent.includes('第 2 行：IP 无效') && els.previewTable.textContent.includes('2-UN-UNKNOWN'), els.errors.textContent);
 
+  await feed(els, '排名,IP地址,地区码,地区,延迟(ms),下载速度(MB/s),端口,测速类型\n1,1.2.3.4,HKG,香港,10,0,443,x\n2,1.2.3.5,HKG,香港,11,1,443,x');
+  check('FE download=0 auto-excluded (kept 1, error 1)',
+    els.previewTable.textContent.includes('1.2.3.5') && !els.previewTable.textContent.includes('1.2.3.4') &&
+    els.errors.textContent.includes('第 2 行：测速为 0，已自动排除') &&
+    els.previewSummary.textContent.includes('1 条有效') && els.previewSummary.textContent.includes('1 行错误'),
+    els.previewSummary.textContent + ' | ' + els.errors.textContent);
+
   await feed(els, '排名,IP地址\n1,not-an-ip\n2,also-bad');
   check('FE all-invalid -> save disabled', els.btnSave.disabled === true);
 
