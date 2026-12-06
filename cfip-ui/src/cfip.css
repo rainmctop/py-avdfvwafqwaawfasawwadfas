@@ -33,7 +33,13 @@ body{
 .topbar nav a{color:var(--text-3);font-size:15px;text-decoration:none;}
 .topbar nav a:hover{color:var(--text);}
 .topbar nav a.active{color:var(--text);}
-.exit{margin-left:auto;color:var(--accent);font-size:15px;text-decoration:none;white-space:nowrap;}
+.exit{
+  margin-left:auto;color:var(--accent);font-size:15px;text-decoration:none;white-space:nowrap;
+  display:inline-flex;align-items:center;justify-content:center;min-height:34px;padding:0 14px;
+  background:var(--bg);border:1px solid var(--border);border-radius:var(--r-btn);
+  transition:border-color .15s ease;
+}
+.exit:hover{border-color:var(--accent);}
 
 /* ----------------------------------------------------------------- 版式 */
 main{max-width:980px;margin:0 auto;padding:88px 24px 0;}
@@ -135,6 +141,7 @@ th.sortable svg{color:var(--accent);vertical-align:-1px;margin-left:4px;}
 }
 #filter::placeholder{color:var(--text-3);}
 .empty{font-size:15px;color:var(--text-3);margin:16px 0 0;}
+#autoInfo{margin-top:6px;}
 .undo{font-size:15px;color:var(--text-2);margin:16px 0 0;}
 .linklike{
   margin:0 0 0 4px;padding:0;background:none;border:none;

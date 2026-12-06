@@ -1,30 +1,38 @@
 // 相关环境变量(都是可选的, 可以都不填)
 // SUB_PATH | subpath  订阅token
 // UUID     |    节点UU-ID
-// DISABLE_TROJAN | 是否关闭tro-jan协议, 设置为true时关闭，false开启，默认开启 
+// DISABLE_TROJAN | 是否关闭tro-jan协议, 设置为true时关闭，false开启，默认开启
 // DISABLE_ECH | disable_ech  是否在订阅中关闭ECH, 设置为true时关闭，false开启，默认开启
 // ECH | ech  自定义ECH配置来源, 格式: 配置域名+DoH服务器, 默认使用 cloudflare-ech.com+https://dns.alidns.com/dns-query
-
+// PASSWORD | PASSWD | password  主页/管理页登录密码
+// CDN_BASE  前端静态资源基址(覆盖内置 jsDelivr 默认)
+// ---- 自选优选IP(手动上传, /cfip 页面) ----
+// CFIP_MODE  auto(默认)=手动+自动+默认兜底 | custom=仅手动(空则回退默认) | default=仅默认
+// KV 绑定 CFIP_KV: 键 cfip:custom:v1 = 手动上传列表
+// ---- 自动优选IP(AUTO, 定时从公开源抓取) ----
+// AUTO_IP(默认true) AUTO_IP_MAX(30) AUTO_IP_TTL(3600秒) AUTO_IP_PORT(443) AUTO_IP_PORTS(如443,2053,2087,8443)
+// AUTO_IP_CFONLY(默认true, 用CF官方段过滤非CF IP) AUTO_IP_V6(默认false) AUTO_IP_PREFIX(AUTO) AUTO_IP_TIMEOUT(8000ms)
+// AUTO_PROXYIP(默认false, 开启后用bestproxy池自动轮换relayIP, PROXYIP环境变量优先) AUTO_IP_SOURCES(自定义源 ID|URL|kind|role 用;分隔)
+// KV: cfip:auto:v1 = 自动获取缓存(与手动上传完全分开) cfip:cfranges:v1 = CF官方段缓存; 也支持 D1 绑定 DB; 都没有则仅内存缓存
+// 定时刷新: Worker 设置里加 Cron Trigger(建议 */30 * * * *), scheduled 入口已内置; 订阅请求也会触发过期后台刷新
 let connect = () => { throw new Error('no sockets in test'); };
 
-let password = '100816';  // 主页登录密码,建议修改或添加 PASSWORD环境变量
+let password = '12345678';  // 主页登录密码,建议修改或添加 PASSWORD环境变量
 let relayIP = 'ProxyIP.CMLiussss.net';  // pro-xyip，格式：ip、域名、ip:port、域名:port等,没填写port，默认使用443
 let mainID = '228541a5-6710-487c-9087-1d555583b789'; // 节点UU-ID和TG代理的secret,建议修改或添加环境变量
 let subPath = 'link';     // 订阅token,不修改将使用通行UU-ID作为订阅路径
-let disabletro = false;  // 是否关闭tro-jan协议, 设置为true时关闭，false开启，默认开启 
+let disabletro = false;  // 是否关闭tro-jan协议, 设置为true时关闭，false开启，默认开启
 let disableech = true;  // 是否关闭ECH, 设置为true时关闭，false开启，默认关闭
 
-// CDN 
-const DEFAULT_CFIP = Object.freeze([ // 格式:优选域名:端口#备注名称、优选IP:端口#备注名称、[ipv6优选]:端口#备注名称、优选域名#备注（默认回退列表，一条不删） 
-   'cf.duun.eu.cc','www.swowd.com','cf.blogluo.eu.org','yg11.ygkkk.dpdns.org','fn.130519.xyz','cmcc.vvvv.ee','www.wto.org','53.fs1.hubspotusercontent-na1.net','www.aneko.ink','best.hzample.kdns.fr','www.giannidelprete.it','cfgo.timelate.com','yg6.ygkkk.dpdns.org','coreweave.com','cf.xreak.top','dianomi.com','mfa.gov.ua','mail.notion.com','academy.7shifts.com', 'kickstarter.com', 'china.mfa.gov.ua#china', 'tajikistan.mfa.gov.ua#tajikistan', 'cdn.555586.xyz#555586', 'mfa.gov.ua#SG', 'saas.sin.fan#HK', 'store.ubi.com#SG','openai.com#JP','cf.0sm.com#US', 
-    'www.shopify.com#KR', 'cf.877774.xyz#HK','cdns.doon.eu.org#JP','cdn.664667.xyz#TW','www.nexusmods.com#HK'
+// CDN
+const DEFAULT_CFIP = Object.freeze([ // 格式:优选域名:端口#备注名称、优选IP:端口#备注名称、[ipv6优选]:端口#备注名称、优选域名#备注（默认兜底列表，一条不删）
+'cf.duun.eu.cc','www.swowd.com','cf.blogluo.eu.org','yg11.ygkkk.dpdns.org', 'www.shopify.com#KR', 'cf.877774.xyz#HK','cdns.doon.eu.org#JP','cdn.664667.xyz#TW','www.nexusmods.com#HK'
 ]);  // 在此感谢各位大佬维护的优选域名
 
 // 单一配置点：前端静态资源目录（默认指向本仓库 cfip-ui/dist，经 jsDelivr 加速）。
 // 请把 rainmctop/py-avdfvwafqwaawfasawwadfas 换成你自己的 <owner>/<repo>；也可用环境变量 CDN_BASE 覆盖为任意同结构的资源基址。
 // 注意：jsDelivr 的 @latest 指向最新 Release，改动需等 GitHub Action 构建并发布新 Release 后才生效。
 const CDN_BASE = 'https://cdn.jsdelivr.net/gh/rainmctop/py-avdfvwafqwaawfasawwadfas@latest/cfip-ui/dist';
-
 /** 计算实际 CDN 基址：优先环境变量 CDN_BASE，其次内置默认，去掉末尾斜杠 */
 function cdnBase(env) {
     return ((env && env.CDN_BASE) || CDN_BASE).replace(/\/+$/, '');
@@ -42,14 +50,384 @@ const CRYPTO = globalThis.crypto;
 const macKeys = new Map();
 const leases = new Map();
 
+// ==================== 自动优选 IP 库 (Auto CFIP) ====================
+// 订阅合并顺序: 手动上传(cfip:custom:v1) -> 自动获取(cfip:auto:v1) -> 内置默认(DEFAULT_CFIP) 兜底, 按 host:port 去重
+const AUTO_SOURCES = [
+  { id: 'V789',  kind: 'json', role: 'cdn',   url: 'https://vps789.com/public/sum/cfIpApi' },
+  { id: 'WT',    kind: 'json', role: 'cdn',   url: 'https://www.wetest.vip/api/cf2dns/get_cloudflare_ip?key=o1zrmHAF&type=v4' },
+  { id: 'IPDB',  kind: 'text', role: 'cdn',   url: 'https://ipdb.api.030101.xyz/?type=bestcf' },
+  { id: 'TOP10', kind: 'text', role: 'cdn',   url: 'https://ip.164746.xyz/ipTop10.html' },
+  { id: 'PXY',   kind: 'text', role: 'proxy', url: 'https://ipdb.api.030101.xyz/?type=bestproxy' },
+];
+const AUTO_KEY = 'cfip:auto:v1';
+const AUTO_CF_KEY = 'cfip:cfranges:v1';
+const AUTO_UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36';
+
+let aiMem = null, aiFlight = null, aiD1 = null, aiRangeMem = null, aiRangeCompiled = null;
+
+const aiBool = (v, d) => (v === undefined || v === null || v === '') ? d : !/^(0|false|off|no)$/i.test(String(v).trim());
+const aiNum = (v, d) => { const n = parseInt(v, 10); return Number.isFinite(n) && n > 0 ? n : d; };
+const aiFirstNum = (...vs) => { for (const v of vs) { const n = parseFloat(v); if (Number.isFinite(n)) return n; } return null; };
+
+function aiCfg(env) {
+  const e = env || {};
+  const ports = String(e.AUTO_IP_PORTS || '').split(',').map(s => parseInt(s, 10)).filter(p => p > 0 && p < 65536);
+  let sources = AUTO_SOURCES;
+  const custom = String(e.AUTO_IP_SOURCES || '').trim();
+  if (custom) {
+    const parsed = custom.split(';').map(s => s.trim()).filter(Boolean).map((s, i) => {
+      const [id, url, kind = 'auto', role = 'cdn'] = s.split('|').map(x => (x || '').trim());
+      return url ? { id: id || `S${i + 1}`, url, kind, role } : null;
+    }).filter(Boolean);
+    if (parsed.length) sources = parsed;
+  }
+  return {
+    on: aiBool(e.AUTO_IP ?? e.auto_ip, true),
+    max: aiNum(e.AUTO_IP_MAX, 30),
+    ttl: aiNum(e.AUTO_IP_TTL, 3600),
+    ports: ports.length ? ports : [aiNum(e.AUTO_IP_PORT, 443)],
+    v6: aiBool(e.AUTO_IP_V6, false),
+    cfOnly: aiBool(e.AUTO_IP_CFONLY, true),
+    prefix: String(e.AUTO_IP_PREFIX || 'AUTO').replace(/[#&?\s]/g, '') || 'AUTO',
+    timeout: aiNum(e.AUTO_IP_TIMEOUT, 8000),
+    proxyAuto: aiBool(e.AUTO_PROXYIP, false),
+    sources,
+  };
+}
+
+// ---------- 持久化：KV 优先，其次 D1，都没有则仅内存 ----------
+function aiD1Init(db) {
+  if (!aiD1) aiD1 = db.prepare('CREATE TABLE IF NOT EXISTS cfip_store (k TEXT PRIMARY KEY, v TEXT NOT NULL, ts INTEGER NOT NULL)').run().catch(() => {});
+  return aiD1;
+}
+async function aiStoreGet(env, key) {
+  try {
+    if (env?.CFIP_KV) return await env.CFIP_KV.get(key);
+    if (env?.DB) {
+      await aiD1Init(env.DB);
+      const row = await env.DB.prepare('SELECT v FROM cfip_store WHERE k = ?1').bind(key).first();
+      return row?.v ?? null;
+    }
+  } catch {}
+  return null;
+}
+async function aiStorePut(env, key, val, ttl) {
+  try {
+    if (env?.CFIP_KV) return await env.CFIP_KV.put(key, val, ttl ? { expirationTtl: ttl } : undefined);
+    if (env?.DB) {
+      await aiD1Init(env.DB);
+      await env.DB.prepare('INSERT INTO cfip_store (k,v,ts) VALUES (?1,?2,?3) ON CONFLICT(k) DO UPDATE SET v=excluded.v, ts=excluded.ts')
+        .bind(key, val, Date.now()).run();
+    }
+  } catch {}
+}
+async function aiRead(env) {
+  const raw = await aiStoreGet(env, AUTO_KEY);
+  if (!raw) return null;
+  try { const j = JSON.parse(raw); return Array.isArray(j?.items) ? j : null; } catch { return null; }
+}
+
+// ---------- 转码修复：BOM / Content-Type charset / 严格UTF-8, 失败再尝试GBK ----------
+// (Workers 运行时 TextDecoder 目前仅支持 UTF-8 系, GBK 分支用 try/catch 兜底; 实测这5个源均为 UTF-8/ASCII)
+function aiDecode(buf, ct) {
+  const bytes = buf instanceof Uint8Array ? buf : new Uint8Array(buf);
+  if (bytes.length >= 3 && bytes[0] === 0xEF && bytes[1] === 0xBB && bytes[2] === 0xBF) return new TextDecoder('utf-8').decode(bytes.subarray(3));
+  if (bytes.length >= 2 && bytes[0] === 0xFF && bytes[1] === 0xFE) { try { return new TextDecoder('utf-16le').decode(bytes.subarray(2)); } catch {} }
+  if (bytes.length >= 2 && bytes[0] === 0xFE && bytes[1] === 0xFF) { try { return new TextDecoder('utf-16be').decode(bytes.subarray(2)); } catch {} }
+  const m = /charset\s*=\s*"?([\w-]+)/i.exec(ct || '');
+  const cs = m ? m[1].toLowerCase() : '';
+  if (cs && cs !== 'utf-8' && cs !== 'utf8') { try { return new TextDecoder(cs).decode(bytes); } catch {} }
+  try { return new TextDecoder('utf-8', { fatal: true }).decode(bytes); } catch {}
+  try { return new TextDecoder('gbk').decode(bytes); } catch {}
+  return new TextDecoder('utf-8').decode(bytes);
+}
+
+// ---------- 解析：JSON / HTML / 纯文本统一归一 ----------
+const AI_RE_V4 = /(?<![\w.])(\d{1,3}(?:\.\d{1,3}){3})(?::(\d{1,5}))?(?:[#|]([^\s,;<>|"']{1,24}))?/g;
+const AI_RE_V6 = /\[([0-9a-fA-F:]{2,45})\](?::(\d{1,5}))?(?:[#|]([^\s,;<>|"']{1,24}))?/g;
+
+function aiStripHtml(s) {
+  return s.replace(/<script[\s\S]*?<\/script>/gi, ' ')
+          .replace(/<style[\s\S]*?<\/style>/gi, ' ')
+          .replace(/<br\s*\/?>|<\/(tr|div|p|li|td|h\d)>/gi, '\n')
+          .replace(/<[^>]+>/g, ' ')
+          .replace(/&nbsp;/gi, ' ').replace(/&amp;/gi, '&')
+          .replace(/&#(\d+);/g, (w, n) => { try { return String.fromCodePoint(+n); } catch { return w; } })
+          .replace(/&#x([0-9a-f]+);/gi, (w, n) => { try { return String.fromCodePoint(parseInt(n, 16)); } catch { return w; } });
+}
+function aiRec(host, port, tag) {
+  if (!host) return null;
+  const h = String(host).trim().replace(/^\[|\]$/g, '').split('%')[0];
+  const v6 = h.includes(':');
+  if (v6) { if (aiIpBig(h, 6) === null) return null; }
+  else {
+    const o = h.split('.');
+    if (o.length !== 4) return null;
+    for (const x of o) if (!/^\d{1,3}$/.test(x) || +x > 255) return null;
+    const a = +o[0], b = +o[1];
+    if (a === 0 || a === 10 || a === 127 || a >= 224) return null;
+    if (a === 172 && b >= 16 && b <= 31) return null;
+    if (a === 192 && b === 168) return null;
+    if (a === 169 && b === 254) return null;
+    if (a === 100 && b >= 64 && b <= 127) return null;
+  }
+  const p = parseInt(port, 10);
+  return {
+    host: v6 ? `[${h}]` : h, v6,
+    port: (p > 0 && p < 65536) ? p : 0,
+    tag: tag ? String(tag).trim().replace(/[#&?\s]/g, '').slice(0, 24) : '',
+    grp: '', rtt: null, speed: null, src: '', no: 0,
+  };
+}
+function aiParseText(text) {
+  const out = [];
+  const body = /<[a-z!]/i.test(text) ? aiStripHtml(text) : text;
+  for (const line of body.split(/[\r\n]+/)) {
+    const s = line.trim();
+    if (!s) continue;
+    let m;
+    AI_RE_V4.lastIndex = 0;
+    while ((m = AI_RE_V4.exec(s))) { const r = aiRec(m[1], m[2], m[3]); if (r) out.push(r); }
+    AI_RE_V6.lastIndex = 0;
+    while ((m = AI_RE_V6.exec(s))) { const r = aiRec(m[1], m[2], m[3]); if (r) out.push(r); }
+    const bare = s.split(/[#|]/)[0].trim();
+    if (/^[0-9a-fA-F:]+$/.test(bare) && (bare.match(/:/g) || []).length >= 2) {
+      const r = aiRec(bare, null, s.split(/[#|]/)[1]); if (r) out.push(r);
+    }
+  }
+  return out;
+}
+function aiWalk(node, out, grp, depth) {
+  if (node == null || depth > 6) return;
+  if (Array.isArray(node)) { for (const x of node) aiWalk(x, out, grp, depth + 1); return; }
+  if (typeof node === 'string') { for (const r of aiParseText(node)) { r.grp = grp; out.push(r); } return; }
+  if (typeof node !== 'object') return;
+  const raw = node.ip ?? node.IP ?? node.address ?? node.ipaddr ?? node.server ?? node.host;
+  if (typeof raw === 'string' && raw.trim()) {
+    const rec = aiRec(raw, node.port ?? node.Port,
+      node.colo ?? node.region ?? node.country ?? node.city ?? node.location ?? node.line_name ?? node.isp);
+    if (rec) {
+      rec.grp = grp;
+      rec.rtt = aiFirstNum(node.rtt_avg, node.latency, node.ping, node.delay, node.avgScore, node.dxLatencyAvg);
+      rec.speed = aiFirstNum(node.speed, node.download, node.bandwidth);
+      out.push(rec);
+      return; // 命中后不再递归，避免同一 IP 重复计入
+    }
+  }
+  for (const [k, v] of Object.entries(node)) aiWalk(v, out, Array.isArray(v) ? k : grp, depth + 1);
+}
+function aiParseJson(text) { const out = []; aiWalk(JSON.parse(text), out, '', 0); return out; }
+
+// ---------- 排序：组内按延迟/分数升序，组间轮转保证三网均衡 ----------
+function aiRoundRobin(lists, limit) {
+  const out = [], max = lists.reduce((m, l) => Math.max(m, l.length), 0);
+  for (let i = 0; i < max && out.length < limit; i++)
+    for (const l of lists) { if (out.length >= limit) break; if (l[i]) out.push(l[i]); }
+  return out;
+}
+function aiRank(recs) {
+  const groups = new Map();
+  for (const r of recs) { const k = r.grp || '_'; if (!groups.has(k)) groups.set(k, []); groups.get(k).push(r); }
+  const lists = [];
+  for (const g of groups.values()) {
+    g.sort((a, b) => (a.rtt ?? 1e9) - (b.rtt ?? 1e9) || (b.speed ?? 0) - (a.speed ?? 0));
+    lists.push(g);
+  }
+  return aiRoundRobin(lists, recs.length);
+}
+
+// ---------- Cloudflare 官方段校验（剔除非 CF 的反代 IP）----------
+function aiIpBig(ip, ver) {
+  const s = String(ip).trim().split('%')[0];
+  if (ver === 4) {
+    const o = s.split('.'); if (o.length !== 4) return null;
+    let n = 0n;
+    for (const x of o) { if (!/^\d{1,3}$/.test(x) || +x > 255) return null; n = (n << 8n) | BigInt(+x); }
+    return n;
+  }
+  if (!s.includes(':')) return null;
+  const parts = s.split('::'); if (parts.length > 2) return null;
+  const l = parts[0] ? parts[0].split(':') : [];
+  const r = parts.length === 2 && parts[1] ? parts[1].split(':') : [];
+  let full = l;
+  if (parts.length === 2) {
+    const miss = 8 - l.length - r.length; if (miss < 0) return null;
+    full = [...l, ...new Array(miss).fill('0'), ...r];
+  }
+  if (full.length !== 8) return null;
+  let n = 0n;
+  for (const p of full) { if (!/^[0-9a-fA-F]{1,4}$/.test(p)) return null; n = (n << 16n) | BigInt(parseInt(p, 16)); }
+  return n;
+}
+function aiCompile(ranges) {
+  if (aiRangeCompiled && aiRangeCompiled.at === ranges.at) return aiRangeCompiled.list;
+  const list = [];
+  for (const [ver, arr] of [[4, ranges.v4 || []], [6, ranges.v6 || []]]) {
+    const bits = ver === 4 ? 32n : 128n;
+    for (const cidr of arr) {
+      const [ip, pfx] = String(cidr).split('/');
+      const base = aiIpBig(ip, ver), p = parseInt(pfx, 10);
+      if (base === null || !Number.isFinite(p) || p < 0 || p > Number(bits)) continue;
+      const hb = bits - BigInt(p);
+      const mask = hb === 0n ? 0n : (1n << hb) - 1n;
+      const lo = base & ~mask;
+      list.push({ ver, lo, hi: lo | mask });
+    }
+  }
+  aiRangeCompiled = { at: ranges.at, list };
+  return list;
+}
+function aiIsCF(host, ranges) {
+  if (!ranges) return true;                       // 拉不到官方段则放行，避免全空
+  const clean = host.replace(/^\[|\]$/g, '');
+  const ver = clean.includes(':') ? 6 : 4;
+  const n = aiIpBig(clean, ver);
+  if (n === null) return false;
+  const list = aiCompile(ranges);
+  if (!list.some(r => r.ver === ver)) return true;
+  return list.some(r => r.ver === ver && n >= r.lo && n <= r.hi);
+}
+async function aiRanges(env) {
+  const now = Date.now();
+  if (aiRangeMem && now - aiRangeMem.at < 12 * 3600e3) return aiRangeMem.data;
+  const cached = await aiStoreGet(env, AUTO_CF_KEY);
+  if (cached) {
+    try {
+      const j = JSON.parse(cached);
+      if (j?.at && now - j.at < 7 * 86400e3 && Array.isArray(j.v4) && j.v4.length) {
+        aiRangeMem = { at: now, data: j }; return j;
+      }
+    } catch {}
+  }
+  const grab = async (u) => {
+    const ac = new AbortController(); const t = setTimeout(() => ac.abort(), 8000);
+    try {
+      const r = await fetch(u, { signal: ac.signal, headers: { 'User-Agent': AUTO_UA }, cf: { cacheTtl: 3600, cacheEverything: true } });
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      return (await r.text()).split(/\r?\n/).map(s => s.trim()).filter(s => s.includes('/'));
+    } finally { clearTimeout(t); }
+  };
+  const [v4, v6] = await Promise.all([
+    grab('https://www.cloudflare.com/ips-v4').catch(() => []),
+    grab('https://www.cloudflare.com/ips-v6').catch(() => []),
+  ]);
+  if (!v4.length) return null;
+  const data = { at: now, v4, v6 };
+  await aiStorePut(env, AUTO_CF_KEY, JSON.stringify(data), 7 * 86400);
+  aiRangeMem = { at: now, data };
+  return data;
+}
+
+// ---------- 单源抓取（超时 + 1 次重试 + 智能转码）----------
+async function aiFetch(src, cfg) {
+  let lastErr;
+  for (let i = 0; i < 2; i++) {
+    const ac = new AbortController();
+    const timer = setTimeout(() => ac.abort(), cfg.timeout);
+    try {
+      const res = await fetch(src.url, {
+        signal: ac.signal,
+        headers: { 'User-Agent': AUTO_UA, 'Accept': 'application/json, text/plain, text/html, */*', 'Referer': new URL(src.url).origin + '/' },
+        cf: { cacheTtl: 300, cacheEverything: true },
+      });
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      const text = aiDecode(await res.arrayBuffer(), res.headers.get('Content-Type') || '');
+      const head = text.trim().slice(0, 1);
+      let recs;
+      if (src.kind === 'json' || head === '{' || head === '[') {
+        try { recs = aiParseJson(text); } catch { recs = aiParseText(text); }
+      } else recs = aiParseText(text);
+      return { ok: true, recs };
+    } catch (e) { lastErr = e; } finally { clearTimeout(timer); }
+    if (i === 0) await new Promise(r => setTimeout(r, 500));
+  }
+  return { ok: false, recs: [], err: String(lastErr?.message || lastErr) };
+}
+
+// ---------- 刷新（同一 isolate 内并发合并）----------
+async function aiRefresh(env, force) {
+  const cfg = aiCfg(env);
+  if (!cfg.on) return null;
+  if (aiFlight) return aiFlight;
+  aiFlight = (async () => {
+    const old = await aiRead(env);
+    if (!force && old?.at && Date.now() - old.at < cfg.ttl * 1000) return old;
+    const ranges = cfg.cfOnly ? await aiRanges(env).catch(() => null) : null;
+    const settled = await Promise.all(cfg.sources.map(s => aiFetch(s, cfg).then(r => ({ s, ...r }))));
+    const cdnLists = [], proxyPool = [], stats = [], seen = new Set();
+    for (const { s, ok, recs, err } of settled) {
+      const picked = [];
+      for (const r of aiRank(recs)) {
+        if (r.v6 && !cfg.v6) continue;
+        if (s.role !== 'proxy' && !aiIsCF(r.host, ranges)) continue;
+        const k = `${r.host.toLowerCase()}:${r.port || 0}`;
+        if (seen.has(k)) continue;
+        seen.add(k);
+        r.src = s.id; r.no = picked.length + 1;
+        picked.push(r);
+      }
+      stats.push({ id: s.id, role: s.role, ok, got: recs.length, use: picked.length, err: err || undefined });
+      if (s.role === 'proxy') proxyPool.push(...picked.map(r => r.host));
+      else cdnLists.push(picked);
+    }
+    const items = aiRoundRobin(cdnLists, cfg.max).map((r, i) => ({
+      host: r.host,
+      port: r.port || cfg.ports[i % cfg.ports.length],
+      tag: `${cfg.prefix}-${r.src}${r.tag ? '-' + r.tag : ''}-${r.no}`,
+    }));
+    const data = { at: Date.now(), tried: Date.now(), ok: true, items, proxy: proxyPool.slice(0, 20), stats };
+    if (!items.length && old?.items?.length) { data.items = old.items; data.at = old.at; data.stale = true; }
+    await aiStorePut(env, AUTO_KEY, JSON.stringify(data));
+    aiMem = { at: Date.now(), data };
+    return data;
+  })().finally(() => { aiFlight = null; });
+  return aiFlight;
+}
+
+// ---------- 读取：永不阻塞订阅请求 ----------
+async function aiData(env, ctx) {
+  const cfg = aiCfg(env);
+  if (!cfg.on) return null;
+  const now = Date.now();
+  if (aiMem && now - aiMem.at < 60000) return aiMem.data;
+  const data = await aiRead(env);
+  if (data) aiMem = { at: now, data };
+  const stale = !data?.at || now - data.at > cfg.ttl * 1000;
+  const cooled = data?.tried && now - data.tried < 300000;   // 失败后 5 分钟内不再重试
+  if (stale && !cooled && ctx?.waitUntil) ctx.waitUntil(aiRefresh(env, false).catch(() => {}));
+  return data;
+}
+function aiItemKey(s) {
+  const x = String(s).split('#')[0].trim();
+  let host = x, port = 443;
+  if (x.startsWith('[')) {
+    const e = x.indexOf(']');
+    if (e > 0) { host = x.slice(0, e + 1); const p = parseInt(x.slice(e + 2), 10); if (p > 0 && p < 65536) port = p; }
+  } else if (x.includes(':')) {
+    const [h, p] = x.split(':'); host = h; const n = parseInt(p, 10); if (n > 0 && n < 65536) port = n;
+  }
+  return `${host.toLowerCase()}:${port}`;
+}
+/** 自动缓存 -> "host:port#tag" 字符串数组（与手动/默认条目同格式，供订阅合并） */
+async function aiLines(env, ctx) {
+  const data = await aiData(env, ctx);
+  return (data?.items || []).map(it => `${it.host}:${it.port || 443}#${it.tag || 'AUTO'}`);
+}
+async function aiProxy(env, ctx) {
+  try {
+    const pool = (await aiData(env, ctx))?.proxy || [];
+    return pool.length ? pool[Math.floor(Math.random() * pool.length)] : null;
+  } catch { return null; }
+}
+
 const WS_READY_STATE_OPEN = 1;
 const WS_READY_STATE_CLOSING = 2;
-function closeSocketQuietly(socket) { 
-    try { 
+function closeSocketQuietly(socket) {
+    try {
         if (socket.readyState === WS_READY_STATE_OPEN || socket.readyState === WS_READY_STATE_CLOSING) {
-            socket.close(); 
+            socket.close();
         }
-    } catch (error) {} 
+    } catch (error) {}
 }
 
 function formatIdentifier(arr, offset = 0) {
@@ -59,15 +437,15 @@ function formatIdentifier(arr, offset = 0) {
 
 function base64ToArray(b64Str) {
     if (!b64Str) return { error: null };
-    try { 
+    try {
         const binaryString = atob(b64Str.replace(/-/g, '+').replace(/_/g, '/'));
         const bytes = new Uint8Array(binaryString.length);
         for (let i = 0; i < binaryString.length; i++) {
             bytes[i] = binaryString.charCodeAt(i);
         }
-        return { earlyData: bytes.buffer, error: null }; 
-    } catch (error) { 
-        return { error }; 
+        return { earlyData: bytes.buffer, error: null };
+    } catch (error) {
+        return { error };
     }
 }
 
@@ -90,7 +468,6 @@ function parsePryAddress(serverStr) {
             return null;
         }
     }
-    
     // 解析 HTTP
     if (serverStr.startsWith('http://') || serverStr.startsWith('https://')) {
         try {
@@ -106,7 +483,6 @@ function parsePryAddress(serverStr) {
             return null;
         }
     }
-    
     // 处理 IPv6 格式 [host]:port
     if (serverStr.startsWith('[')) {
         const closeBracket = serverStr.indexOf(']');
@@ -122,19 +498,15 @@ function parsePryAddress(serverStr) {
             return { type: 'direct', host, port: 443 };
         }
     }
-
     const lastColonIndex = serverStr.lastIndexOf(':');
-    
     if (lastColonIndex > 0) {
         const host = serverStr.substring(0, lastColonIndex);
         const portStr = serverStr.substring(lastColonIndex + 1);
         const port = parseInt(portStr, 10);
-        
         if (!isNaN(port) && port > 0 && port <= 65535) {
             return { type: 'direct', host, port };
         }
     }
-    
     return { type: 'direct', host: serverStr, port: 443 };
 }
 
@@ -143,7 +515,6 @@ function isSpeedTestSite(hostname) {
     if (speedTestDomains.includes(hostname)) {
         return true;
     }
-
     for (const domain of speedTestDomains) {
         if (hostname.endsWith('.' + domain) || hostname === domain) {
             return true;
@@ -167,19 +538,15 @@ async function sha224(text) {
   view.setUint32(paddedLen - 4, bitLen, false);
   for (let chunk = 0; chunk < paddedLen; chunk += 64) {
     const W = new Uint32Array(64);
-    
     for (let i = 0; i < 16; i++) {
       W[i] = view.getUint32(chunk + i * 4, false);
     }
-    
     for (let i = 16; i < 64; i++) {
       const s0 = rightRotate(W[i - 15], 7) ^ rightRotate(W[i - 15], 18) ^ (W[i - 15] >>> 3);
       const s1 = rightRotate(W[i - 2], 17) ^ rightRotate(W[i - 2], 19) ^ (W[i - 2] >>> 10);
       W[i] = (W[i - 16] + s0 + W[i - 7] + s1) >>> 0;
     }
-    
     let [a, b, c, d, e, f, g, h] = H;
-    
     for (let i = 0; i < 64; i++) {
       const S1 = rightRotate(e, 6) ^ rightRotate(e, 11) ^ rightRotate(e, 25);
       const ch = (e & f) ^ (~e & g);
@@ -187,7 +554,6 @@ async function sha224(text) {
       const S0 = rightRotate(a, 2) ^ rightRotate(a, 13) ^ rightRotate(a, 22);
       const maj = (a & b) ^ (a & c) ^ (b & c);
       const temp2 = (S0 + maj) >>> 0;
-      
       h = g;
       g = f;
       f = e;
@@ -197,7 +563,6 @@ async function sha224(text) {
       b = a;
       a = (temp1 + temp2) >>> 0;
     }
-    
     H[0] = (H[0] + a) >>> 0;
     H[1] = (H[1] + b) >>> 0;
     H[2] = (H[2] + c) >>> 0;
@@ -207,7 +572,6 @@ async function sha224(text) {
     H[6] = (H[6] + g) >>> 0;
     H[7] = (H[7] + h) >>> 0;
   }
-  
   const result = [];
   for (let i = 0; i < 7; i++) {
     result.push(
@@ -225,33 +589,27 @@ function rightRotate(value, amount) {
 }
 
 export default {
-	/**
-	 * @param {import("@cloudflare/workers-types").Request} request
-		 * @param {{UUID: string, uuid: string, PASSWORD: string, PASSWD: string, password: string, SUB_PATH: string, subpath: string, DISABLE_ALT: string, SECRET: string}} env
-	 * @param {import("@cloudflare/workers-types").ExecutionContext} ctx
-	 * @returns {Promise<Response>}
-	 */
     async fetch(request, env, ctx) {
         try {
-
-			if (subPath === 'link' || subPath === '') {
-				subPath = mainID;
-			}
-
+            if (subPath === 'link' || subPath === '') {
+                subPath = mainID;
+            }
             const envRelay = env['PR' + 'OXYIP'] || env['pr' + 'oxyip'] || env['pr' + 'oxyIP'];
             if (envRelay) {
-                const servers = envRelay.split(',').map(s => s.trim());
-                relayIP = servers[0]; 
+                relayIP = envRelay.split(',').map(s => s.trim())[0];
+            } else if (aiCfg(env).proxyAuto) {   // bestproxy 池自动轮换 relayIP（PROXYIP 环境变量优先）
+                const p = await aiProxy(env, ctx);
+                if (p) relayIP = p;
             }
             password = env.PASSWORD || env.PASSWD || env.password || password;
             subPath = env.SUB_PATH || env.subpath || subPath;
             mainID = env['U' + 'UID'] || env['u' + 'uid'] || mainID;
             disabletro = env['DIS' + 'ABLE_TRO' + 'JAN'] || env['CLOSE_TRO' + 'JAN'] || disabletro;
             disableech = env['DISABLE_E' + 'CH'] || env['disable_e' + 'ch'] || disableech;
-            
+
             const url = new URL(request.url);
             const pathname = url.pathname;
-            
+
             let pathRelayIP = null;
             if (pathname.startsWith('/pr'+'oxyip=')) {
                 try {
@@ -259,11 +617,10 @@ export default {
                 } catch (e) {
                     // 忽略错误
                 }
-
                 if (pathRelayIP && !request.headers.get('Upgrade')) {
                     relayIP = pathRelayIP;
                     return new Response(`set relayIP to: ${relayIP}\n\n`, {
-                        headers: { 
+                        headers: {
                             'Content-Type': 'text/plain; charset=utf-8',
                             'Cache-Control': 'no-store, no-cache, must-revalidate, max-age=0',
                         },
@@ -283,7 +640,6 @@ export default {
             }
 
             // ==================== 自选优选IP：/cfip 页面 与 /api/cfip JSON 接口 ====================
-            // （放在订阅判断与非 GET 兜底之前；全部同源访问，不需要 CORS）
             if (pathname.toLowerCase() === '/cfip') {
                 if (request.method !== 'GET') {
                     return cfipJsonResp({ ok: false, error: 'method not allowed' }, 405);
@@ -305,7 +661,7 @@ export default {
                 });
             }
             if (pathname === '/api/cfip') {
-                return await handleCfipApi(request, env, url);
+                return await handleCfipApi(request, env, url, ctx);
             }
 
             if (request.headers.get('Upgrade') === 'websocket') {
@@ -317,7 +673,6 @@ export default {
                         // 忽略错误
                     }
                 }
-                
                 const customRelayIP = wsPathRelayIP || url.searchParams.get('pr'+'oxyip') || request.headers.get('pr'+'oxyip');
                 return await handleVlsRequest(request, customRelayIP);
             } else if (request.method === 'GET') {
@@ -327,17 +682,15 @@ export default {
                     if (gateResp) return gateResp;
                     return getHomePage(request, env);
                 }
-                
                 if (url.pathname.toLowerCase().includes(`/${subPath.toLowerCase()}`)) {
-                    // 自定义优先，KV 空/坏/未绑定时自动回退 DEFAULT_CFIP（绝不因此 500）
-                    const effectiveCfip = await getEffectiveCfipList(env, url);
+                    // 手动上传优先 + 自动获取其次 + DEFAULT_CFIP 兜底；KV 空/坏/未绑定时绝不因此 500
+                    const effectiveCfip = await getEffectiveCfipList(env, url, ctx);
                     const currentDomain = url.hostname;
                     const vlsHeader = VLS;
                     const troHeader = TRO;
                     // ECH 配置来源: 读取 ECH/ech 环境变量,未填写时自动使用默认值(cloudflare-ech.com + 阿里DoH)
                     const echVal = (env['ECH'] || env['ech'] || '').trim() || 'cloudflare-ech.com+https://dns.alidns.com/dns-query';
                     const echParam = disableech ? '' : `&ech=${echVal}`;
-                    
                     // 生成 VLE-SS 节点
                     const vlsLinks = effectiveCfip.map(cdnItem => {
                         let host, port = 443, nodeName = '';
@@ -346,11 +699,10 @@ export default {
                             cdnItem = parts[0];
                             nodeName = parts[1];
                         }
-
                         if (cdnItem.startsWith('[') && cdnItem.includes(']:')) {
                             const ipv6End = cdnItem.indexOf(']:');
-                            host = cdnItem.substring(0, ipv6End + 1); 
-                            const portStr = cdnItem.substring(ipv6End + 2); 
+                            host = cdnItem.substring(0, ipv6End + 1);
+                            const portStr = cdnItem.substring(ipv6End + 2);
                             port = parseInt(portStr) || 443;
                         } else if (cdnItem.includes(':')) {
                             const parts = cdnItem.split(':');
@@ -359,11 +711,9 @@ export default {
                         } else {
                             host = cdnItem;
                         }
-                        
                         const vlsNodeName = nodeName ? `${nodeName}-${vlsHeader}` : `Workers-${vlsHeader}`;
                         return `${vlsHeader}://${mainID}@${host}:${port}?encryption=none&security=tls&sni=${currentDomain}&fp=firefox&allowInsecure=0&type=ws&host=${currentDomain}&path=%2F%3Fed%3D2560${echParam}#${vlsNodeName}`;
                     });
-                    
                     // 生成 Tro-jan 节点
                     let allLinks = [...vlsLinks];
                     if (!disabletro) {
@@ -374,11 +724,10 @@ export default {
                                 cdnItem = parts[0];
                                 nodeName = parts[1];
                             }
-
                             if (cdnItem.startsWith('[') && cdnItem.includes(']:')) {
                                 const ipv6End = cdnItem.indexOf(']:');
-                                host = cdnItem.substring(0, ipv6End + 1); 
-                                const portStr = cdnItem.substring(ipv6End + 2); 
+                                host = cdnItem.substring(0, ipv6End + 1);
+                                const portStr = cdnItem.substring(ipv6End + 2);
                                 port = parseInt(portStr) || 443;
                             } else if (cdnItem.includes(':')) {
                                 const parts = cdnItem.split(':');
@@ -387,7 +736,6 @@ export default {
                             } else {
                                 host = cdnItem;
                             }
-                            
                             const troNodeName = nodeName ? `${nodeName}-${troHeader}` : `Workers-${troHeader}`;
                             return `${troHeader}://${mainID}@${host}:${port}?security=tls&sni=${currentDomain}&fp=firefox&allowInsecure=0&type=ws&host=${currentDomain}&path=%2F%3Fed%3D2560${echParam}#${troNodeName}`;
                         });
@@ -396,7 +744,7 @@ export default {
                     const linksText = allLinks.join('\n');
                     const base64Content = btoa(unescape(encodeURIComponent(linksText)));
                     return new Response(base64Content, {
-                        headers: { 
+                        headers: {
                             'Content-Type': 'text/plain; charset=utf-8',
                             'Cache-Control': 'no-store, no-cache, must-revalidate, max-age=0',
                         },
@@ -408,12 +756,12 @@ export default {
             return new Response('Internal Server Error', { status: 500 });
         }
     },
+    // Cron 定时刷新自动优选 IP（模块 Worker 的 scheduled 必须是 default 导出的方法，命名导出无效）
+    async scheduled(event, env, ctx) {
+        ctx.waitUntil(aiRefresh(env, true));
+    },
 };
 
-/**
- * 
- * @param {import("@cloudflare/workers-types").Request} request
- */
 async function handleVlsRequest(request, customRelayIP) {
     const wssPair = new WebSocketPair();
     const clientSock = wssPair[0];
@@ -435,29 +783,23 @@ async function handleVlsRequest(request, customRelayIP) {
                 writer.releaseLock();
                 return;
             }
-            
             if (!disabletro) {
                 const troResult = await parsetroHeader(chunk, mainID);
                 if (!troResult.hasError) {
                     isTro = true;
                     const { addressType, port, hostname, rawClientData } = troResult;
-                    
                     if (isSpeedTestSite(hostname)) {
                         throw new Error('Speedtest site is blocked');
                     }
-                    
                     await forwardataTCP(hostname, port, rawClientData, serverSock, null, remoteConnWrapper, customRelayIP);
                     return;
                 }
             }
-            
             const { hasError, message, addressType, port, hostname, rawIndex, version, isUDP } = parseVLsPacketHeader(chunk, mainID);
             if (hasError) throw new Error(message);
-
             if (isSpeedTestSite(hostname)) {
                 throw new Error('Speedtest site is blocked');
             }
-
             if (isUDP) {
                 if (port === 53) isDnsQuery = true;
                 else throw new Error('UDP is not supported');
@@ -476,7 +818,6 @@ async function handleVlsRequest(request, customRelayIP) {
 
 async function parsetroHeader(buffer, passwordPlainText) {
   const sha224Password = await sha224(passwordPlainText);
-  
   if (buffer.byteLength < 56) {
     return { hasError: true, message: "invalid data" };
   }
@@ -488,18 +829,15 @@ async function parsetroHeader(buffer, passwordPlainText) {
   if (password !== sha224Password) {
     return { hasError: true, message: "invalid password" };
   }
-
   const s5DataBuffer = buffer.slice(crLfIndex + 2);
   if (s5DataBuffer.byteLength < 6) {
     return { hasError: true, message: "invalid S5 request data" };
   }
-
   const view = new DataView(s5DataBuffer);
   const cmd = view.getUint8(0);
   if (cmd !== 1) {
     return { hasError: true, message: "unsupported command, only TCP is allowed" };
   }
-
   const atype = view.getUint8(1);
   let addressLength = 0;
   let addressIndex = 2;
@@ -526,15 +864,12 @@ async function parsetroHeader(buffer, passwordPlainText) {
     default:
       return { hasError: true, message: `invalid addressType is ${atype}` };
   }
-
   if (!address) {
     return { hasError: true, message: `address is empty, addressType is ${atype}` };
   }
-
   const portIndex = addressIndex + addressLength;
   const portBuffer = s5DataBuffer.slice(portIndex, portIndex + 2);
   const portRemote = new DataView(portBuffer).getUint16(0);
-
   return {
     hasError: false,
     addressType: atype,
@@ -549,18 +884,15 @@ async function connect2S5(relayConf, targetHost, targetPort, initialData) {
     const socket = connect({ hostname: host, port: port });
     const writer = socket.writable.getWriter();
     const reader = socket.readable.getReader();
-    
     try {
-        const authMethods = username && password ? 
+        const authMethods = username && password ?
             new Uint8Array([0x05, 0x02, 0x00, 0x02]) :
-            new Uint8Array([0x05, 0x01, 0x00]); 
-        
+            new Uint8Array([0x05, 0x01, 0x00]);
         await writer.write(authMethods);
         const methodResponse = await reader.read();
         if (methodResponse.done || methodResponse.value.byteLength < 2) {
             throw new Error('S5 method selection failed');
         }
-        
         const selectedMethod = new Uint8Array(methodResponse.value)[1];
         if (selectedMethod === 0x02) {
             if (!username || !password) {
@@ -569,7 +901,7 @@ async function connect2S5(relayConf, targetHost, targetPort, initialData) {
             const userBytes = new TextEncoder().encode(username);
             const passBytes = new TextEncoder().encode(password);
             const authPacket = new Uint8Array(3 + userBytes.length + passBytes.length);
-            authPacket[0] = 0x01; 
+            authPacket[0] = 0x01;
             authPacket[1] = userBytes.length;
             authPacket.set(userBytes, 2);
             authPacket[2 + userBytes.length] = passBytes.length;
@@ -582,13 +914,12 @@ async function connect2S5(relayConf, targetHost, targetPort, initialData) {
         } else if (selectedMethod !== 0x00) {
             throw new Error(`S5 unsupported auth method: ${selectedMethod}`);
         }
-        
         const hostBytes = new TextEncoder().encode(targetHost);
         const connectPacket = new Uint8Array(7 + hostBytes.length);
         connectPacket[0] = 0x05;
         connectPacket[1] = 0x01;
-        connectPacket[2] = 0x00; 
-        connectPacket[3] = 0x03; 
+        connectPacket[2] = 0x00;
+        connectPacket[3] = 0x03;
         connectPacket[4] = hostBytes.length;
         connectPacket.set(hostBytes, 5);
         new DataView(connectPacket.buffer).setUint16(5 + hostBytes.length, targetPort, false);
@@ -597,7 +928,6 @@ async function connect2S5(relayConf, targetHost, targetPort, initialData) {
         if (connectResponse.done || new Uint8Array(connectResponse.value)[1] !== 0x00) {
             throw new Error('S5 connection failed');
         }
-        
         await writer.write(initialData);
         writer.releaseLock();
         reader.releaseLock();
@@ -617,12 +947,10 @@ async function connect2Http(relayConf, targetHost, targetPort, initialData) {
     try {
         let connectRequest = `CONNECT ${targetHost}:${targetPort} HTTP/1.1\r\n`;
         connectRequest += `Host: ${targetHost}:${targetPort}\r\n`;
-        
         if (username && password) {
             const auth = btoa(`${username}:${password}`);
             connectRequest += `${'Pr'+'oxy-Authorization'}: Basic ${auth}\r\n`;
         }
-        
         connectRequest += `User-Agent: Mozilla/5.0\r\n`;
         connectRequest += `Connection: keep-alive\r\n`;
         connectRequest += '\r\n';
@@ -631,7 +959,6 @@ async function connect2Http(relayConf, targetHost, targetPort, initialData) {
         let headerEndIndex = -1;
         let bytesRead = 0;
         const maxHeaderSize = 8192;
-        
         while (headerEndIndex === -1 && bytesRead < maxHeaderSize) {
             const { done, value } = await reader.read();
             if (done) {
@@ -642,7 +969,6 @@ async function connect2Http(relayConf, targetHost, targetPort, initialData) {
             newBuffer.set(value, responseBuffer.length);
             responseBuffer = newBuffer;
             bytesRead = responseBuffer.length;
-            
             for (let i = 0; i < responseBuffer.length - 3; i++) {
                 if (responseBuffer[i] === 0x0d && responseBuffer[i + 1] === 0x0a &&
                     responseBuffer[i + 2] === 0x0d && responseBuffer[i + 3] === 0x0a) {
@@ -651,41 +977,28 @@ async function connect2Http(relayConf, targetHost, targetPort, initialData) {
                 }
             }
         }
-        
         if (headerEndIndex === -1) {
             throw new Error('Invalid HTTP response');
         }
-        
         const headerText = new TextDecoder().decode(responseBuffer.slice(0, headerEndIndex));
         const statusLine = headerText.split('\r\n')[0];
         const statusMatch = statusLine.match(/HTTP\/\d\.\d\s+(\d+)/);
-        
         if (!statusMatch) {
             throw new Error(`Invalid response: ${statusLine}`);
         }
-        
         const statusCode = parseInt(statusMatch[1]);
         if (statusCode < 200 || statusCode >= 300) {
             throw new Error(`Connection failed: ${statusLine}`);
         }
-        
         console.log('HTTP relay connected');
-        
         await writer.write(initialData);
         writer.releaseLock();
         reader.releaseLock();
-        
         return socket;
     } catch (error) {
-        try { 
-            writer.releaseLock(); 
-        } catch (e) {}
-        try { 
-            reader.releaseLock(); 
-        } catch (e) {}
-        try { 
-            socket.close(); 
-        } catch (e) {}
+        try { writer.releaseLock(); } catch (e) {}
+        try { reader.releaseLock(); } catch (e) {}
+        try { socket.close(); } catch (e) {}
         throw error;
     }
 }
@@ -698,7 +1011,6 @@ async function forwardataTCP(host, portNum, rawData, ws, respHeader, remoteConnW
         writer.releaseLock();
         return remoteSock;
     }
-    
     let relayConf = null;
     let useRelay = false;
     if (customRelayIP) {
@@ -714,7 +1026,6 @@ async function forwardataTCP(host, portNum, rawData, ws, respHeader, remoteConnW
             useRelay = true;
         }
     }
-    
     async function connecttoPry() {
         let newSocket;
         if (relayConf.type === S5) {
@@ -724,12 +1035,10 @@ async function forwardataTCP(host, portNum, rawData, ws, respHeader, remoteConnW
         } else {
             newSocket = await connectDirect(relayConf.host, relayConf.port, rawData);
         }
-        
         remoteConnWrapper.socket = newSocket;
         newSocket.closed.catch(() => {}).finally(() => closeSocketQuietly(ws));
         connectStreams(newSocket, ws, respHeader, null);
     }
-    
     if (useRelay) {
         try {
             await connecttoPry();
@@ -760,23 +1069,23 @@ function parseVLsPacketHeader(chunk, token) {
     let addrIdx = portIdx + 2, addrLen = 0, addrValIdx = addrIdx + 1, hostname = '';
     const addressType = new Uint8Array(chunk.slice(addrIdx, addrValIdx))[0];
     switch (addressType) {
-        case 1: 
-            addrLen = 4; 
-            hostname = new Uint8Array(chunk.slice(addrValIdx, addrValIdx + addrLen)).join('.'); 
+        case 1:
+            addrLen = 4;
+            hostname = new Uint8Array(chunk.slice(addrValIdx, addrValIdx + addrLen)).join('.');
             break;
-        case 2: 
-            addrLen = new Uint8Array(chunk.slice(addrValIdx, addrValIdx + 1))[0]; 
-            addrValIdx += 1; 
-            hostname = new TextDecoder().decode(chunk.slice(addrValIdx, addrValIdx + addrLen)); 
+        case 2:
+            addrLen = new Uint8Array(chunk.slice(addrValIdx, addrValIdx + 1))[0];
+            addrValIdx += 1;
+            hostname = new TextDecoder().decode(chunk.slice(addrValIdx, addrValIdx + addrLen));
             break;
-        case 3: 
-            addrLen = 16; 
-            const ipv6 = []; 
-            const ipv6View = new DataView(chunk.slice(addrValIdx, addrValIdx + addrLen)); 
-            for (let i = 0; i < 8; i++) ipv6.push(ipv6View.getUint16(i * 2).toString(16)); 
-            hostname = ipv6.join(':'); 
+        case 3:
+            addrLen = 16;
+            const ipv6 = [];
+            const ipv6View = new DataView(chunk.slice(addrValIdx, addrValIdx + addrLen));
+            for (let i = 0; i < 8; i++) ipv6.push(ipv6View.getUint16(i * 2).toString(16));
+            hostname = ipv6.join(':');
             break;
-        default: 
+        default:
             return { hasError: true, message: `Invalid address type: ${addressType}` };
     }
     if (!hostname) return { hasError: true, message: `Invalid address: ${addressType}` };
@@ -795,11 +1104,11 @@ function makeReadableStr(socket, earlyDataHeader) {
                 }
                 controller.enqueue(data);
             });
-            socket.addEventListener('close', () => { 
-                if (!cancelled) { 
-                    closeSocketQuietly(socket); 
-                    controller.close(); 
-                } 
+            socket.addEventListener('close', () => {
+                if (!cancelled) {
+                    closeSocketQuietly(socket);
+                    controller.close();
+                }
             });
             socket.addEventListener('error', (err) => controller.error(err));
             const { earlyData, error } = base64ToArray(earlyDataHeader);
@@ -811,9 +1120,9 @@ function makeReadableStr(socket, earlyDataHeader) {
                 });
             }
         },
-        cancel() { 
-            cancelled = true; 
-            closeSocketQuietly(socket); 
+        cancel() {
+            cancelled = true;
+            closeSocketQuietly(socket);
         }
     });
 }
@@ -827,20 +1136,20 @@ async function connectStreams(remoteSocket, webSocket, headerData, retryFunc) {
                 if (webSocket.readyState !== WS_READY_STATE_OPEN) {
                     throw new Error('ws.readyState is not open');
                 }
-                if (header) { 
+                if (header) {
                     const response = new Uint8Array(header.length + chunk.byteLength);
                     response.set(header, 0);
                     response.set(chunk, header.length);
-                    webSocket.send(response.buffer); 
-                    header = null; 
-                } else { 
-                    webSocket.send(chunk); 
+                    webSocket.send(response.buffer);
+                    header = null;
+                } else {
+                    webSocket.send(chunk);
                 }
             },
             abort() {},
         })
-    ).catch((err) => { 
-        closeSocketQuietly(webSocket); 
+    ).catch((err) => {
+        closeSocketQuietly(webSocket);
     });
     if (!hasData && retryFunc) {
         await retryFunc();
@@ -857,14 +1166,14 @@ async function forwardataudp(udpChunk, webSocket, respHeader) {
         await tcpSocket.readable.pipeTo(new WritableStream({
             async write(chunk) {
                 if (webSocket.readyState === WS_READY_STATE_OPEN) {
-                    if (vlHeader) { 
+                    if (vlHeader) {
                         const response = new Uint8Array(vlHeader.length + chunk.byteLength);
                         response.set(vlHeader, 0);
                         response.set(chunk, vlHeader.length);
                         webSocket.send(response.buffer);
-                        vlHeader = null; 
-                    } else { 
-                        webSocket.send(chunk); 
+                        vlHeader = null;
+                    } else {
+                        webSocket.send(chunk);
                     }
                 }
             },
@@ -1796,32 +2105,26 @@ async function gatePage(request, env, url) {
   });
 }
 
-/**
- * 
- * @param {import("@cloudflare/workers-types").Request} request
- */
 function getHomePage(request, env) {
-	const url = request.headers.get('Host');
-	const baseUrl = `https://${url}`;
-	const urlObj = new URL(request.url);
-	const providedPassword = urlObj.searchParams.get('password');
-	const authKey = normHex(env?.SECRET || mainID);
-	if (providedPassword) {
-		if (providedPassword === password) {
-			return getMainPageContent(url, baseUrl, authKey, env, providedPassword);
-		} else {
-			return getLoginPage(url, baseUrl, true, env);
-		}
-	}
-	return getLoginPage(url, baseUrl, false, env);
+    const url = request.headers.get('Host');
+    const baseUrl = `https://${url}`;
+    const urlObj = new URL(request.url);
+    const providedPassword = urlObj.searchParams.get('password');
+    const authKey = normHex(env?.SECRET || mainID);
+    if (providedPassword) {
+        if (providedPassword === password) {
+            return getMainPageContent(url, baseUrl, authKey, env, providedPassword);
+        } else {
+            return getLoginPage(url, baseUrl, true, env);
+        }
+    }
+    return getLoginPage(url, baseUrl, false, env);
 }
 
-
-// 获取登录页面
 // 获取登录页面
 function getLoginPage(url, baseUrl, showError = false, env = {}) {
-	const cdn = cdnBase(env);
-	const html = `<!DOCTYPE html>
+    const cdn = cdnBase(env);
+    const html = `<!DOCTYPE html>
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8">
@@ -1845,17 +2148,16 @@ ${showError ? '<p class="form-error" role="alert">密码错误，请重试</p>' 
 </main>
 </body>
 </html>`;
-
-	return new Response(html, {
-		status: 200,
-		headers: {
-			'Content-Type': 'text/html;charset=utf-8',
-			'Cache-Control': 'no-cache, no-store, must-revalidate',
-		},
-	});
+    return new Response(html, {
+        status: 200,
+        headers: {
+            'Content-Type': 'text/html;charset=utf-8',
+            'Cache-Control': 'no-cache, no-store, must-revalidate',
+        },
+    });
 }
 
-/** GET /cfip?password=xxx 返回「自选优选 IP」前端骨架（全部样式/脚本经 jsDelivr CDN 加载） */
+/** GET /cfip?password=xxx 返回「自选优选 IP」前端骨架（样式/脚本经 jsDelivr CDN 加载） */
 function getCfipPageHtml(env) {
     const cdn = cdnBase(env);
     const cfg = JSON.stringify({ api: '/api/cfip', sub: '/' + subPath, max: 25 });
@@ -1868,73 +2170,107 @@ function getCfipPageHtml(env) {
 <title>优选 IP 管理</title>
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
 <link rel="stylesheet" href="${cdn}/cfip.css">
+<script>
+// CSV 转码修复：BOM/严格 UTF-8 优先，失败回退 GBK（修复"洛杉矶"等中文地区乱码；浏览器 TextDecoder 支持 GBK）
+(function () {
+  function smartDecode(buf) {
+    var b = new Uint8Array(buf);
+    if (b.length >= 3 && b[0] === 0xEF && b[1] === 0xBB && b[2] === 0xBF) return new TextDecoder('utf-8').decode(b.subarray(3));
+    try { return new TextDecoder('utf-8', { fatal: true }).decode(b); } catch (e) {}
+    try { return new TextDecoder('gbk').decode(b); } catch (e) {}
+    return new TextDecoder('utf-8').decode(b);
+  }
+  window.CFIP_SMART_DECODE = smartDecode;
+  var origRead = FileReader.prototype.readAsText;
+  FileReader.prototype.readAsText = function (blob, enc) {
+    if (enc) return origRead.call(this, blob, enc);
+    var self = this;
+    blob.arrayBuffer().then(function (buf) {
+      var text = smartDecode(buf);
+      try {
+        Object.defineProperty(self, 'result', { value: text, configurable: true });
+        Object.defineProperty(self, 'readyState', { value: 2, configurable: true });
+      } catch (e) {}
+      self.dispatchEvent(new Event('load'));
+      self.dispatchEvent(new Event('loadend'));
+    }).catch(function () { origRead.call(self, blob); });
+  };
+  if (Blob.prototype.text) {
+    var origText = Blob.prototype.text;
+    Blob.prototype.text = function () {
+      var blob = this;
+      return blob.arrayBuffer().then(smartDecode).catch(function () { return origText.call(blob); });
+    };
+  }
+})();
+</script>
 <script defer src="${cdn}/vendor/papaparse.min.js"></script>
 <script defer src="${cdn}/cfip.js"></script>
 </head>
 <body>
 <header class="topbar">
-  <span class="brand">优选 IP</span>
-  <nav><a href="#upload">上传</a><a href="#current">当前列表</a><a href="#notes">说明</a></nav>
-  <a class="exit" href="/">退出</a>
+<span class="brand">优选 IP</span>
+<nav><a href="#upload">上传</a><a href="#current">当前列表</a><a href="#notes">说明</a></nav>
+<a class="exit" id="btnHome" href="/">返回主界面</a>
 </header>
 <main>
-  <section id="intro">
-    <h1>自选优选 IP</h1>
-    <p class="lead">在浏览器里解析 CloudflareSpeedTest 导出的 CSV，确认后只把 JSON 写入你自己的 KV。订阅会立即改用这份列表；清空后自动回到内置默认 IP。</p>
-    <p class="meta">上限 25 条 · IPv4 / IPv6 · 属地取自 CSV 的「地区码 / 地区」列</p>
-  </section>
-
-  <section id="upload" class="card">
-    <h2>上传 CSV</h2>
-    <div id="drop" tabindex="0" role="button" aria-label="拖入或选择 CSV 文件">
-      <p>拖入 CSV 文件，或</p>
-      <label class="btn secondary" for="file">选择文件</label>
-      <input type="file" id="file" accept=".csv,text/csv,text/plain" hidden>
-      <p class="hint" id="fileName">未选择文件</p>
-    </div>
-    <details id="pasteBox">
-      <summary>粘贴文本</summary>
-      <textarea id="paste" rows="6" placeholder="排名,IP地址,地区码,地区,延迟(ms),下载速度(MB/s),端口,测速类型"></textarea>
-    </details>
-    <div id="preview" hidden>
-      <p id="previewSummary" class="summary"></p>
-      <div class="tablewrap"><table id="previewTable"></table></div>
-      <ul id="errors" class="errors" hidden></ul>
-      <div class="actions">
-        <button id="btnSave" class="btn primary" disabled>保存到 KV</button>
-        <button id="btnReset" class="btn secondary">重新选择</button>
-      </div>
-    </div>
-    <p class="hint">表头需包含：排名、IP地址、地区码、地区、延迟(ms)、下载速度(MB/s)、端口、测速类型。字段不含逗号。</p>
-  </section>
-
-  <section id="current" class="card">
-    <div class="rowhead">
-      <h2>当前列表</h2>
-      <span id="modeTag" class="tag" hidden>生效中</span>
-    </div>
-    <p id="currentMeta" class="meta">加载中…</p>
-    <input type="search" id="filter" placeholder="筛选 IP 或属地" aria-label="筛选当前列表">
-    <div class="tablewrap"><table id="currentTable"></table></div>
-    <p id="empty" class="empty" hidden>尚未保存自定义 IP，订阅正在使用内置默认列表。</p>
-    <div class="actions">
-      <button id="btnRefresh" class="btn secondary">刷新</button>
-      <button id="btnClear" class="btn secondary">清空</button>
-      <button id="btnCopySub" class="btn secondary">复制订阅地址</button>
-      <a id="subLink" class="btn secondary" target="_blank" rel="noreferrer">打开订阅</a>
-      <a id="subDefault" class="quiet" target="_blank" rel="noreferrer">仅默认订阅</a>
-    </div>
-    <p id="undoWrap" class="undo" hidden>已清空。<button id="btnUndo" class="linklike">撤销</button></p>
-  </section>
-
-  <section id="notes">
-    <h2>说明</h2>
-    <ul class="notes">
-      <li>解析在本地完成，原始 CSV 文件不会上传；只有整理后的 JSON 会发送到 /api/cfip。</li>
-      <li>数据保存在你自己的 KV（键 cfip:custom:v1），不区分用户，仅凭当前密码访问。</li>
-      <li>静态资源由 GitHub Action 构建后发布到 jsDelivr；更新后最长约 12 小时全球生效，Action 已主动刷新缓存。</li>
-    </ul>
-  </section>
+<section id="intro">
+<h1>自选优选 IP</h1>
+<p class="lead">在浏览器里解析 CloudflareSpeedTest 导出的 CSV，确认后只把 JSON 写入你自己的 KV。订阅顺序：手动上传 → 自动获取 → 内置默认兜底；清空手动列表后仍保留自动与默认节点。</p>
+<p class="meta">上限 25 条 · IPv4 / IPv6 · 属地取自 CSV 的「地区码 / 地区」列</p>
+</section>
+<section id="upload" class="card">
+<h2>上传 CSV</h2>
+<div id="drop" tabindex="0" role="button" aria-label="拖入或选择 CSV 文件">
+<p>拖入 CSV 文件，或</p>
+<label class="btn secondary" for="file">选择文件</label>
+<input type="file" id="file" accept=".csv,text/csv,text/plain" hidden>
+<p class="hint" id="fileName">未选择文件</p>
+</div>
+<details id="pasteBox">
+<summary>粘贴文本</summary>
+<textarea id="paste" rows="6" placeholder="排名,IP地址,地区码,地区,延迟(ms),下载速度(MB/s),端口,测速类型"></textarea>
+</details>
+<div id="preview" hidden>
+<p id="previewSummary" class="summary"></p>
+<div class="tablewrap"><table id="previewTable"></table></div>
+<ul id="errors" class="errors" hidden></ul>
+<div class="actions">
+<button id="btnSave" class="btn primary" disabled>保存到 KV</button>
+<button id="btnReset" class="btn secondary">重新选择</button>
+</div>
+</div>
+<p class="hint">表头需包含：排名、IP地址、地区码、地区、延迟(ms)、下载速度(MB/s)、端口、测速类型。字段不含逗号。</p>
+</section>
+<section id="current" class="card">
+<div class="rowhead">
+<h2>当前列表</h2>
+<span id="modeTag" class="tag" hidden>生效中</span>
+</div>
+<p id="currentMeta" class="meta">加载中…</p>
+<p id="autoInfo" class="meta" hidden></p>
+<input type="search" id="filter" placeholder="筛选 IP 或属地" aria-label="筛选当前列表">
+<div class="tablewrap"><table id="currentTable"></table></div>
+<p id="empty" class="empty" hidden>尚未保存自定义 IP，订阅正在使用自动获取 + 内置默认列表。</p>
+<div class="actions">
+<button id="btnRefresh" class="btn secondary">刷新</button>
+<button id="btnRefreshAuto" class="btn secondary" type="button">刷新自动源</button>
+<button id="btnClear" class="btn secondary">清空</button>
+<button id="btnCopySub" class="btn secondary">复制订阅地址</button>
+<a id="subLink" class="btn secondary" target="_blank" rel="noreferrer">打开订阅</a>
+<a id="subDefault" class="quiet" target="_blank" rel="noreferrer">仅默认订阅</a>
+</div>
+<p id="undoWrap" class="undo" hidden>已清空。<button id="btnUndo" class="linklike">撤销</button></p>
+</section>
+<section id="notes">
+<h2>说明</h2>
+<ul class="notes">
+<li>解析在本地完成，原始 CSV 文件不会上传；只有整理后的 JSON 会发送到 /api/cfip。</li>
+<li>手动数据保存在你自己的 KV（键 cfip:custom:v1）；自动获取缓存于独立键 cfip:auto:v1，互不影响，仅凭当前密码访问。</li>
+<li>自动优选 IP 由 Worker 定时从公开源抓取（Cron 建议 */30 * * * *）；GET /api/cfip?refresh=1 可强制刷新并查看各源统计。</li>
+<li>静态资源由 GitHub Action 构建后发布到 jsDelivr；更新后最长约 12 小时全球生效，Action 已主动刷新缓存。</li>
+</ul>
+</section>
 </main>
 <footer><p>本地解析 · 单文件不超过 512 KB · 保存后立即用于订阅</p></footer>
 <div id="status" role="status" aria-live="polite"></div>
@@ -1944,23 +2280,16 @@ function getCfipPageHtml(env) {
 </html>`;
 }
 
-/**
- * 获取主页内容(密码验证通过后显示)
- * @param {string} url 
- * @param {string} baseUrl 
- * @param {string} authKey TG 代理密钥
- * @returns {Response}
- */
+/** 获取主页内容(密码验证通过后显示) */
 function getMainPageContent(url, baseUrl, authKey, env = {}, loginPassword = '') {
-	const cdn = cdnBase(env);
-	const subA = `${baseUrl}/${subPath}`;
-	const subB = `https://sublink.eooce.com/${'c' + 'lash'}?config=${baseUrl}/${subPath}`;
-	const subC = `https://sublink.eooce.com/${'sing' + 'box'}?config=${baseUrl}/${subPath}`;
-	const shareLink = 'https://t.' + 'me/webpr' + 'oxy?server=' + url + '&secret=' + authKey;
-	const cfipHref = '/cfip' + (loginPassword ? '?password=' + encodeURIComponent(loginPassword) : '');
-	const links = JSON.stringify({ k1: subA, k2: subB, k3: subC, tg: shareLink });
-
-	const html = `<!DOCTYPE html>
+    const cdn = cdnBase(env);
+    const subA = `${baseUrl}/${subPath}`;
+    const subB = `https://sublink.eooce.com/${'c' + 'lash'}?config=${baseUrl}/${subPath}`;
+    const subC = `https://sublink.eooce.com/${'sing' + 'box'}?config=${baseUrl}/${subPath}`;
+    const shareLink = 'https://t.' + 'me/webpr' + 'oxy?server=' + url + '&secret=' + authKey;
+    const cfipHref = '/cfip' + (loginPassword ? '?password=' + encodeURIComponent(loginPassword) : '');
+    const links = JSON.stringify({ k1: subA, k2: subB, k3: subC, tg: shareLink });
+    const html = `<!DOCTYPE html>
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8">
@@ -2016,28 +2345,28 @@ function getMainPageContent(url, baseUrl, authKey, env = {}, loginPassword = '')
 <a class="footlink" href="https://t.${'me'}/+ZkPBTtzUdfE1MmM1" target="_blank" rel="noreferrer">${'Tel' + 'egram'} 反馈交流群</a>
 </div>
 </footer>
-<script>window.CFIP_HOME={"links":${links}};<\/script>
+<script>window.CFIP_HOME={links:${links}};<\/script>
 <script defer src="${cdn}/app.js"><\/script>
 </body>
 </html>`;
-
-	return new Response(html, {
-		status: 200,
-		headers: {
-			'Content-Type': 'text/html;charset=utf-8',
-			'Cache-Control': 'no-cache, no-store, must-revalidate',
-		},
-	});
+    return new Response(html, {
+        status: 200,
+        headers: {
+            'Content-Type': 'text/html;charset=utf-8',
+            'Cache-Control': 'no-cache, no-store, must-revalidate',
+        },
+    });
 }
 
 // ============================================================================
 // 个人自用「自选优选 IP」功能（CSV 解析全部在前端完成，后端只收 JSON + 写 KV）
 // 路由: GET /cfip?password=xxx | POST|GET|DELETE /api/cfip
 // KV 绑定: [[kv_namespaces]] binding = "CFIP_KV"
+// 键位分离: cfip:custom:v1=手动上传 | cfip:auto:v1=自动获取(见 Auto CFIP 模块) | cfip:cfranges:v1=CF官方段
 // ============================================================================
-const CFIP_MAX_ITEMS = 25;            // 最多保存 25 条
+const CFIP_MAX_ITEMS = 25;            // 手动最多保存 25 条
 const CFIP_KV_KEY = 'cfip:custom:v1'; // 单用户：一个 key
-const CFIP_MERGE_CAP = 60;            // merge 模式上限
+const CFIP_MERGE_CAP = 60;            // 订阅合并总上限(手动+自动+默认)
 const CFIP_BODY_LIMIT = 256 * 1024;   // 请求体上限 256KB
 
 function cfipJsonResp(data, status) {
@@ -2164,51 +2493,67 @@ function cfipItemsToLines(items) {
     return (items || []).map(it => `${it.host}:${it.port}#${cfipCleanRemark(it.remark) || 'custom'}`);
 }
 
-function cfipDedupeStrings(arr) {
-    const seen = new Set(), out = [];
-    for (const s of arr) { if (!seen.has(s)) { seen.add(s); out.push(s); } }
-    return out;
-}
-
-/** 订阅生成用有效列表: auto(默认)=自定义优先回退默认; default; merge */
-async function getEffectiveCfipList(env, url) {
+/**
+ * 订阅生成用有效列表:
+ *   default          仅内置默认
+ *   custom           仅手动上传(空则回退默认) —— 旧 auto 行为
+ *   auto/merge(默认) 手动上传 -> 自动获取 -> 内置默认兜底, 按 host:port 去重, 总量封顶
+ */
+async function getEffectiveCfipList(env, url, ctx) {
+    const mode = ((url && url.searchParams && url.searchParams.get('cfip')) || env.CFIP_MODE || 'auto').toLowerCase();
+    if (mode === 'default') return [...DEFAULT_CFIP];
     let custom = [];
     try {
         const data = await cfipReadKv(env);
         if (data) custom = cfipItemsToLines(data.items);
     } catch { custom = []; }
-    const mode = ((url && url.searchParams && url.searchParams.get('cfip')) || env.CFIP_MODE || 'auto').toLowerCase();
-    if (mode === 'default') return [...DEFAULT_CFIP];
-    if (mode === 'merge') return cfipDedupeStrings([...custom, ...DEFAULT_CFIP]).slice(0, CFIP_MERGE_CAP);
-    return custom.length ? custom : [...DEFAULT_CFIP]; // auto / custom
+    if (mode === 'custom') return custom.length ? custom : [...DEFAULT_CFIP];
+    let auto = [];
+    try { auto = await aiLines(env, ctx); } catch { auto = []; }
+    const seen = new Set(), out = [];
+    for (const s of [...custom, ...auto, ...DEFAULT_CFIP]) {
+        const k = aiItemKey(s);
+        if (seen.has(k)) continue;
+        seen.add(k);
+        out.push(s);
+        if (out.length >= CFIP_MERGE_CAP) break;
+    }
+    return out;
 }
 
-/** /api/cfip 路由（POST/GET/DELETE），放在非 GET 兜底之前 */
-async function handleCfipApi(request, env, url) {
+/** /api/cfip 路由（POST/GET/DELETE），GET 附带自动获取缓存信息, ?refresh=1 强制刷新自动源 */
+async function handleCfipApi(request, env, url, ctx) {
     if (!cfipCheckAuth(request, url, env)) {
         return cfipJsonResp({ ok: false, error: 'unauthorized' }, 401);
     }
-    if (!env || !env.CFIP_KV) {
-        return cfipJsonResp({ ok: false, error: 'KV binding CFIP_KV is not configured' }, 500);
-    }
     const method = request.method.toUpperCase();
-
-    if (method === 'DELETE') {
-        try { await env.CFIP_KV.delete(CFIP_KV_KEY); } catch {}
-        return cfipJsonResp({ ok: true, message: 'custom cfip cleared' });
-    }
-
     if (method === 'GET') {
         const data = await cfipReadKv(env);
+        let auto = null;
+        try {
+            auto = url.searchParams.get('refresh') === '1' ? await aiRefresh(env, true) : await aiData(env, ctx);
+        } catch {}
         return cfipJsonResp({
             ok: true,
             customCount: data ? data.items.length : 0,
             defaultCount: DEFAULT_CFIP.length,
             updatedAt: data ? (data.updatedAt || '') : '',
             items: data ? data.items : [],
+            autoCount: auto ? auto.items.length : 0,
+            autoUpdatedAt: auto?.at ? new Date(auto.at).toISOString() : '',
+            autoStale: !!auto?.stale,
+            autoItems: auto ? auto.items : [],
+            autoProxy: auto ? (auto.proxy || []) : [],
+            autoStats: auto ? (auto.stats || []) : [],
         });
     }
-
+    if (!env || !env.CFIP_KV) {
+        return cfipJsonResp({ ok: false, error: 'KV binding CFIP_KV is not configured' }, 500);
+    }
+    if (method === 'DELETE') {
+        try { await env.CFIP_KV.delete(CFIP_KV_KEY); } catch {}
+        return cfipJsonResp({ ok: true, message: 'custom cfip cleared' });
+    }
     if (method === 'POST') {
         const ct = (request.headers.get('Content-Type') || '').toLowerCase();
         if (!ct.includes('application/json')) {
@@ -2243,7 +2588,6 @@ async function handleCfipApi(request, env, url) {
         }
         return cfipJsonResp({ ok: true, count: items.length, max: CFIP_MAX_ITEMS, truncated, updatedAt, warnings, items });
     }
-
     return cfipJsonResp({ ok: false, error: 'method not allowed' }, 405);
 }
 
