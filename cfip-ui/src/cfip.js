@@ -224,6 +224,7 @@ function parseCsv(text) {
     const lat = latRaw === '' ? null : Number(latRaw);
     const dlRaw = rec.get('download');
     const dl = dlRaw === '' ? null : Number(dlRaw);
+    if (dl === 0) { errors.push({ line: lineNo, reason: '测速为 0，已自动排除' }); continue; }
 
     items.push({
       seq: items.length + 1,
